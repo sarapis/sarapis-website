@@ -125,8 +125,11 @@ test steps are in `site/DEPLOY.md`. Tests: `python3 -m unittest discover -s site
 ## Gotchas (all have bitten this project)
 
 - **Schema `push` is off in production** (`NODE_ENV=production`, and the standalone bundle has no
-  drizzle-kit). New collections/columns ship as SQL in `site/deploy/migration-round*.sql`,
-  applied to the production DB out of band. Locally, push sometimes skips an additive column →
+  drizzle-kit). New collections/columns ship as **hand-written Payload migrations in
+  `site/src/migrations/`** (the way since 2026-10-21; see "Design system" below for how to write
+  one), applied to the production DB out of band before the deploy. `site/deploy/migration-round*.sql`
+  is the older record: don't add new rounds; round 46 stays as the place a maintainer's
+  `collabPass` grant is written down. Locally, push sometimes skips an additive column →
   500 `no such column`; add it with `ALTER TABLE … ADD COLUMN`. A benign "index already exists"
   push race → `rm -rf .next` and restart.
 - **A new collection needs its `payload_locked_documents_rels` column**, or `/admin` edits error.

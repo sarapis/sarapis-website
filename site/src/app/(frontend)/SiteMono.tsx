@@ -113,25 +113,34 @@ export function SiteThumb({ name, text, site, logo }: { name: string; text: stri
   const [ok, setOk] = useState(false)
   const [light, setLight] = useState(false)
   const [failed, setFailed] = useState(!host && !logo)
+  // The uploaded logo first; if it fails to load or is too small, the logo found on the
+  // project's site (/next/logo), then the wordmark, then the placeholder art.
+  const [useUpload, setUseUpload] = useState(Boolean(logo))
+  const src = useUpload && logo ? logo : host ? `/next/logo?u=${encodeURIComponent(siteKey(site) || host)}&v=${LOGO_URL_VERSION}` : null
   const img = useRef<HTMLImageElement>(null)
 
+  const fail = () => {
+    if (useUpload && host) setUseUpload(false)
+    else setFailed(true)
+  }
   const judge = (el: HTMLImageElement) => {
     // shown ~300px wide, so anything much smaller than 48px would look soft
     if (el.naturalWidth >= 48) {
       setLight(isKnockout(el))
       setOk(true)
-    } else setFailed(true)
+    } else fail()
   }
   useEffect(() => {
     const el = img.current
-    if (el?.complete) (el.naturalWidth > 0 ? judge(el) : setFailed(true))
-  }, [])
+    if (el?.complete) (el.naturalWidth > 0 ? judge(el) : fail())
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [src])
 
   // No logo image: use the site's header title text ("DATABOOK.NYC") as a wordmark, until it has a real logo.
   const [word, setWord] = useState<string | null>(null)
   useEffect(() => {
     const key = siteKey(site)
-    if (!failed || logo || !host || !key) return
+    if (!failed || !host || !key) return
     let live = true
     fetch(`/next/wordmark?u=${encodeURIComponent(key)}`)
       .then((r) => (r.ok ? r.json() : null))
@@ -140,7 +149,7 @@ export function SiteThumb({ name, text, site, logo }: { name: string; text: stri
     return () => {
       live = false
     }
-  }, [failed, host, site, logo])
+  }, [failed, host, site])
 
   const h = hashOf(name, 360)
   if (word && !ok) {
@@ -167,12 +176,13 @@ export function SiteThumb({ name, text, site, logo }: { name: string; text: stri
       className={`rd-thumb${ok ? ' rd-thumb--logo' : ''}${ok && light ? ' rd-thumb--knockout' : ''}`}
       style={{ ['--rd-rot' as any]: `${h}deg`, ['--rd-mix' as any]: 18 + (h % 5) * 6 }}
     >
-      {(logo || host) && !failed && (
+      {src && !failed && (
         // eslint-disable-next-line @next/next/no-img-element
         <img
+          key={src}
           ref={img}
           className="rd-thumb__logo"
-          src={logo || `/next/logo?u=${encodeURIComponent(siteKey(site) || host!)}&v=${LOGO_URL_VERSION}`}
+          src={src}
           alt=""
           // hidden (not display:none, which would stop it loading) until it is judged big enough
           style={ok ? undefined : { position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' }}
