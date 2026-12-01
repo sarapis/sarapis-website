@@ -1,8 +1,10 @@
+import { createHmac } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import {
   collabPassStartEndpoint,
   collabRedirect,
+  collabHostEnvKey,
   collabSecret,
   signCollabTicket,
   COLLAB_TICKET_KIND,
@@ -60,6 +62,20 @@ describe('collab-pass ticket', () => {
     expect(collabRedirect({ ...ok, state: '' }, env)).toBeNull()
     expect(collabRedirect({ ...ok, state: 'a"><script>' + 'a'.repeat(20) }, env)).toBeNull()
     expect(collabRedirect({ ...ok, email: '' }, env)).toBeNull()
+  })
+
+  it("signs with a host's own secret when it has one, so one leaked Worker secret can't mint for another", () => {
+    const own = 'o'.repeat(40)
+    const perHost = { ...env, [collabHostEnvKey('collab.example.org')]: own }
+    expect(collabHostEnvKey('comms-strat.sarapis.org')).toBe('COLLAB_PASS_SECRET_COMMS_STRAT_SARAPIS_ORG')
+    expect(collabSecret(perHost, 'collab.example.org')).toBe(own)
+    expect(collabSecret(perHost, 'other.example.org')).toBe(S)
+    const mac = (to: string) => ticketOf(to).split('.')[2]
+    const body = (to: string) => ticketOf(to).split('.')[1]
+    const to = collabRedirect(ok, perHost)!
+    expect(mac(to)).toBe(createHmac('sha256', own).update(`v1.${body(to)}`).digest().toString('base64url'))
+    // A short per-host secret fails closed rather than falling back to the shared one.
+    expect(collabRedirect(ok, { ...env, [collabHostEnvKey('collab.example.org')]: 'x'.repeat(31) })).toBeNull()
   })
 })
 

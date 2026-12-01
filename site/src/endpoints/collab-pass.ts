@@ -21,8 +21,13 @@
  * hand every signed-in user's address to whoever links them here. COLLAB_PASS_HOSTS
  * (comma-separated) is the list; a host not on it is a 400.
  *
- * ⚠ FAILS CLOSED: no COLLAB_PASS_SECRET (or one under 32 chars) = 503. The collab Worker holds
+ * ⚠ FAILS CLOSED: no secret for the host (or one under 32 chars) = 503. The collab Worker holds
  * the same value as CMS_PASS_SECRET. Both are read from the container env (/opt/sarapis/.env).
+ *
+ * ONE SECRET PER HOST, once there is more than one host: COLLAB_PASS_SECRET_<HOST> (the host
+ * upper-cased, non-alphanumerics as "_": comms-strat.sarapis.org → COLLAB_PASS_SECRET_COMMS_STRAT_
+ * SARAPIS_ORG) is used for that host, and COLLAB_PASS_SECRET only for hosts without one. With a single shared secret, every collab Worker that holds it can
+ * mint tickets the others accept, so a leak from one site would open all of them.
  *
  * Format: `v1.<base64url(JSON claims)>.<base64url(HMAC-SHA256(secret, "v1.<body>"))>`,
  * claims { k: 'collab-identity', m: email, h: host, s: state, e: expiry (unix s) }.
@@ -37,7 +42,14 @@ export const COLLAB_TICKET_TTL_S = 120
 
 type Env = Record<string, string | undefined>
 
-export function collabSecret(env: Env = process.env): string {
+export function collabHostEnvKey(host: string): string {
+  return `COLLAB_PASS_SECRET_${host.toUpperCase().replace(/[^A-Z0-9]+/g, '_')}`
+}
+
+/** The host's own secret if it has one, else the shared one; '' when neither is ≥ 32 chars. */
+export function collabSecret(env: Env = process.env, host?: string): string {
+  const own = host ? String(env[collabHostEnvKey(host)] || '').trim() : ''
+  if (own) return own.length >= 32 ? own : ''
   const s = String(env.COLLAB_PASS_SECRET || '').trim()
   return s.length >= 32 ? s : ''
 }
@@ -61,8 +73,8 @@ export function collabRedirect(
   input: { host: unknown; state: unknown; email: unknown; now?: number },
   env: Env = process.env,
 ): string | null {
-  const secret = collabSecret(env)
   const host = String(input.host ?? '').trim().toLowerCase()
+  const secret = collabSecret(env, host)
   const state = String(input.state ?? '')
   const email = String(input.email ?? '').trim()
   if (!secret || !collabHosts(env).includes(host)) return null
@@ -87,15 +99,15 @@ export const collabPassStartEndpoint: Endpoint = {
   path: '/collab-pass/start',
   method: 'get',
   handler: async (req: PayloadRequest) => {
-    if (!collabSecret()) {
-      req.payload.logger.error('collab-pass: COLLAB_PASS_SECRET is not set (or under 32 chars)')
-      return page(503, 'Not available', 'Signing in to other sites with this CMS is not configured.')
-    }
     const url = new URL(req.url || '', 'http://local')
     const host = String(url.searchParams.get('host') || '').trim().toLowerCase()
     const state = String(url.searchParams.get('state') || '')
     if (!collabHosts().includes(host)) {
       return page(400, 'Unknown site', 'This CMS does not sign people in to that site.')
+    }
+    if (!collabSecret(process.env, host)) {
+      req.payload.logger.error(`collab-pass: no secret for ${host} (${collabHostEnvKey(host)} or COLLAB_PASS_SECRET, ≥ 32 chars)`)
+      return page(503, 'Not available', 'Signing in to other sites with this CMS is not configured.')
     }
 
     if (!req.user) {

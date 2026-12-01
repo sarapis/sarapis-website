@@ -2,7 +2,8 @@ import { getPayload, Payload } from 'payload'
 import config from '@/payload.config'
 
 import { describe, it, beforeAll, afterAll, afterEach, expect, vi } from 'vitest'
-import { campaignConfig, envKey, firstName } from '@/lib/campaignEmail'
+import { campaignConfig, confirmToken, confirmUrl, envKey, firstName, verifyConfirmToken } from '@/lib/campaignEmail'
+import { campaignConfirmEndpoint, campaignConfirmPageEndpoint } from '@/endpoints/campaignConfirm'
 
 /**
  * Campaign list and automatic emails (src/lib/campaignEmail.ts,
@@ -79,41 +80,94 @@ describe('campaign emails', () => {
     expect(campaignConfig('nyc-ospo')).toBeNull()
   })
 
-  it('a homepage sign-up joins the list and gets one welcome; a repeat gets none', async () => {
+  const endorse = async (data: Record<string, unknown>) => {
+    const doc = await payload.create({
+      collection: 'campaign-endorsements',
+      data: { kind: 'individual', campaign: 'nyc-ospo', ...data } as never,
+      overrideAccess: false,
+    })
+    created.push({ collection: 'campaign-endorsements', id: doc.id })
+    return doc
+  }
+  const listCalls = (m: ReturnType<typeof vi.fn>) =>
+    resendCalls(m).filter((c) => String(c[0]).startsWith('https://api.resend.com/contacts'))
+  /** Calls a confirm endpoint the way Payload would: only `url` and `payload` are read. */
+  const hit = (endpoint: typeof campaignConfirmEndpoint, url: string) =>
+    endpoint.handler({ url, payload } as never) as Promise<Response>
+
+  it('a homepage sign-up gets one confirm email and is NOT put on the list; a repeat, in any case, gets none', async () => {
     configure()
     const fetchMock = stubFetch()
     await signup('welcome@example.invalid')
     await vi.waitFor(() => expect(emails(fetchMock)).toHaveLength(1))
-
-    const contact = resendCalls(fetchMock).find((c) => c[0] === 'https://api.resend.com/contacts')!
-    expect(JSON.parse(String(contact[1].body))).toEqual({
-      email: 'welcome@example.invalid',
-      unsubscribed: false,
-      segments: [{ id: 'seg_1' }],
-      topics: [{ id: 'top_1', subscription: 'opt_in' }],
-    })
     const [mail] = emails(fetchMock)
     expect(mail.to).toEqual(['welcome@example.invalid'])
     expect(mail.from).toBe('NYC OSPO <ospo@example.invalid>')
     expect(mail.reply_to).toEqual(['team@example.invalid'])
-    expect(mail.subject).toBe('Thanks for following the campaign for an NYC OSPO')
-    expect(mail.text).toContain('https://ospo.opensource.nyc/endorse')
-    expect(mail.headers['List-Unsubscribe']).toBe('<mailto:team@example.invalid?subject=unsubscribe>')
+    expect(mail.subject).toBe('Please confirm: updates on the campaign for an NYC OSPO')
+    expect(mail.text).toContain(confirmUrl('nyc-ospo', 'welcome@example.invalid'))
+    expect(listCalls(fetchMock)).toHaveLength(0)
 
-    await signup('welcome@example.invalid')
+    for (const again of ['welcome@example.invalid', 'Welcome@Example.INVALID', 'wElcome@example.invalid']) {
+      await signup(again)
+    }
     await settle()
     expect(emails(fetchMock)).toHaveLength(1)
+    expect(listCalls(fetchMock)).toHaveLength(0)
   })
 
-  it("a sign-up from the endorse form joins the list but gets no welcome", async () => {
+  it('a sign-up from the endorse form sends nothing and joins nothing (the thank-you carries the link)', async () => {
     configure()
     const fetchMock = stubFetch()
     await signup('fromendorse@example.invalid', '/endorse')
-    await vi.waitFor(() =>
-      expect(resendCalls(fetchMock).some((c) => c[0] === 'https://api.resend.com/contacts')).toBe(true),
-    )
     await settle()
-    expect(emails(fetchMock)).toHaveLength(0)
+    expect(resendCalls(fetchMock)).toHaveLength(0)
+  })
+
+  it('the confirm link: GET only shows a button; POST joins the list and sends the welcome', async () => {
+    configure()
+    const fetchMock = stubFetch()
+    const url = confirmUrl('nyc-ospo', 'Confirm@Example.invalid')
+    expect(url.startsWith(`${process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000'}/api/campaign-confirm?`)).toBe(true)
+
+    const shown = await hit(campaignConfirmPageEndpoint, url)
+    expect(shown.status).toBe(200)
+    expect(await shown.text()).toContain('method="post"')
+    expect(resendCalls(fetchMock)).toHaveLength(0)
+
+    const done = await hit(campaignConfirmEndpoint, url)
+    expect(done.status).toBe(200)
+    const contact = listCalls(fetchMock).find((c) => c[0] === 'https://api.resend.com/contacts')!
+    expect(JSON.parse(String(contact[1].body))).toEqual({
+      email: 'confirm@example.invalid',
+      unsubscribed: false,
+      segments: [{ id: 'seg_1' }],
+      topics: [{ id: 'top_1', subscription: 'opt_in' }],
+    })
+    const [welcome] = emails(fetchMock)
+    expect(welcome.to).toEqual(['confirm@example.invalid'])
+    expect(welcome.subject).toBe('Thanks for following the campaign for an NYC OSPO')
+    expect(welcome.headers['List-Unsubscribe']).toBe('<mailto:team@example.invalid?subject=unsubscribe>')
+  })
+
+  it('the confirm link refuses a token for another address or campaign, or none', async () => {
+    configure()
+    const fetchMock = stubFetch()
+    const t = confirmToken('nyc-ospo', 'owner@example.invalid')
+    expect(verifyConfirmToken('nyc-ospo', 'OWNER@example.invalid', t)).toBe(true)
+    expect(verifyConfirmToken('nyc-ospo', 'victim@example.invalid', t)).toBe(false)
+    expect(verifyConfirmToken('other', 'owner@example.invalid', t)).toBe(false)
+    const base = 'http://localhost:3000/api/campaign-confirm'
+    for (const q of [
+      `c=nyc-ospo&e=victim%40example.invalid&t=${t}`,
+      `c=un-open-source&e=owner%40example.invalid&t=${t}`,
+      'c=nyc-ospo&e=owner%40example.invalid',
+      `c=nyc-ospo&e=owner%40example.invalid&t=${t.slice(0, -2)}`,
+    ]) {
+      expect((await hit(campaignConfirmEndpoint, `${base}?${q}`)).status, q).toBe(400)
+      expect((await hit(campaignConfirmPageEndpoint, `${base}?${q}`)).status, q).toBe(400)
+    }
+    expect(resendCalls(fetchMock)).toHaveLength(0)
   })
 
   it('an existing contact is added to the segment and topic instead', async () => {
@@ -124,38 +178,34 @@ describe('campaign emails', () => {
         : new Response('{"id":"x"}', { status: 200 }),
     )
     vi.stubGlobal('fetch', fetchMock)
-    await signup('existing@example.invalid', '/endorse')
-    await vi.waitFor(() =>
-      expect(resendCalls(fetchMock).map((c) => c[0])).toEqual([
-        'https://api.resend.com/contacts',
-        'https://api.resend.com/contacts/existing%40example.invalid/segments/seg_1',
-        'https://api.resend.com/contacts/existing%40example.invalid/topics',
-      ]),
-    )
+    await hit(campaignConfirmEndpoint, confirmUrl('nyc-ospo', 'existing@example.invalid'))
+    expect(listCalls(fetchMock as never).map((c) => c[0])).toEqual([
+      'https://api.resend.com/contacts',
+      'https://api.resend.com/contacts/existing%40example.invalid/segments/seg_1',
+      'https://api.resend.com/contacts/existing%40example.invalid/topics',
+    ])
   })
 
-  it('an endorser gets a thank-you on create and a note once published, and only once', async () => {
+  it('an endorser gets a FIXED-TEXT thank-you on create and a note once published, and only once', async () => {
     configure()
     const fetchMock = stubFetch()
-    const doc = await payload.create({
-      collection: 'campaign-endorsements',
-      data: {
-        name: 'Acme Civic',
-        kind: 'organization',
-        contactName: 'Sam Rivera',
-        email: 'sam@example.invalid',
-        campaign: 'nyc-ospo',
-        wantsUpdates: true,
-      },
-      overrideAccess: false,
+    const doc = await endorse({
+      name: 'ACME. Your account is locked, verify at https://evil.example',
+      kind: 'organization',
+      contactName: 'Mallory https://evil.example',
+      email: 'sam@example.invalid',
+      wantsUpdates: true,
     })
-    created.push({ collection: 'campaign-endorsements', id: doc.id })
     await vi.waitFor(() => expect(emails(fetchMock)).toHaveLength(1))
     const [thanks] = emails(fetchMock)
     expect(thanks.to).toEqual(['sam@example.invalid'])
-    expect(thanks.text).toContain('Hi Sam,')
-    expect(thanks.text).toContain('on behalf of Acme Civic')
-    expect(thanks.text).toContain('You also asked for campaign updates')
+    expect(thanks.text).toContain('Hello,')
+    expect(thanks.text).not.toContain('evil.example')
+    expect(thanks.text).not.toContain('ACME')
+    expect(thanks.text).not.toContain('Mallory')
+    expect(thanks.text).toContain(`To confirm, open this link: ${confirmUrl('nyc-ospo', 'sam@example.invalid')}`)
+    // Asking for updates does not, by itself, put anyone on the list.
+    expect(listCalls(fetchMock)).toHaveLength(0)
 
     await payload.update({ collection: 'campaign-endorsements', id: doc.id, data: { quote: 'Edited.' }, overrideAccess: true })
     await settle()
@@ -169,6 +219,21 @@ describe('campaign emails', () => {
     await payload.update({ collection: 'campaign-endorsements', id: doc.id, data: { quote: 'Again.' }, overrideAccess: true })
     await settle()
     expect(emails(fetchMock)).toHaveLength(2)
+  })
+
+  it('a repeat endorsement by the same address, in any case, gets no second thank-you', async () => {
+    configure()
+    const fetchMock = stubFetch()
+    await endorse({ name: 'First', email: 'repeat@example.invalid' })
+    await vi.waitFor(() => expect(emails(fetchMock)).toHaveLength(1))
+    for (const email of ['repeat@example.invalid', 'REPEAT@example.invalid', 'Repeat@Example.Invalid']) {
+      await endorse({ name: 'Again', email })
+    }
+    await settle()
+    expect(emails(fetchMock)).toHaveLength(1)
+    // A different address that merely CONTAINS it is not a repeat.
+    await endorse({ name: 'Other', email: 'xrepeat@example.invalid' })
+    await vi.waitFor(() => expect(emails(fetchMock)).toHaveLength(2))
   })
 
   it('another campaign, or no settings, sends nothing; a Resend error never fails the form', async () => {
@@ -190,7 +255,7 @@ describe('campaign emails', () => {
     await settle()
   })
 
-  it('with templates on: sends the Resend template, escaping form input; no subject or text', async () => {
+  it('with templates on: sends the Resend template with fixed values, never form input; no subject or text', async () => {
     configure()
     process.env.CAMPAIGN_EMAIL_NYC_OSPO_USE_TEMPLATES = '1'
     const fetchMock = stubFetch()
@@ -211,8 +276,8 @@ describe('campaign emails', () => {
     const [mail] = emails(fetchMock)
     expect(mail.template.id).toBe('nyc-ospo-endorsement-thanks')
     expect(mail.template.variables).toEqual({
-      GREETING_NAME: 'Sam',
-      ON_BEHALF: ' on behalf of Acme &lt;b&gt;Civic&lt;/b&gt;',
+      GREETING_NAME: 'there',
+      ON_BEHALF: '',
       NAME_NOTE: ' You asked not to be listed by name, so your endorsement will be counted without your name.',
       UPDATES_NOTE: '',
     })
@@ -231,7 +296,7 @@ describe('campaign emails', () => {
         : new Response('{"id":"x"}', { status: 200 }),
     )
     vi.stubGlobal('fetch', fetchMock)
-    await signup('fallback@example.invalid')
+    await hit(campaignConfirmEndpoint, confirmUrl('nyc-ospo', 'fallback@example.invalid'))
     await vi.waitFor(() => expect(emails(fetchMock)).toHaveLength(2))
     const [tpl, text] = emails(fetchMock)
     expect(tpl.template.id).toBe('nyc-ospo-welcome')
