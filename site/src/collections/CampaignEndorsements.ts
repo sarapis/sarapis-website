@@ -21,6 +21,9 @@ import { campaignEndorsementEmails } from '../hooks/campaignEmails'
  * NB: `website` is a REAL field here (an org's site), so the honeypot is `fax`
  * (never rendered to humans) rather than `website` as in the other write collections.
  */
+/** What an anonymous read may sort by: fields public on every entry, hidden or not. */
+const PUBLIC_SORTS = new Set(['id', 'createdAt', 'updatedAt', 'kind', 'campaign', 'published'])
+
 export const CampaignEndorsements: CollectionConfig = {
   slug: 'campaign-endorsements',
   labels: { singular: 'Campaign Endorsement', plural: 'Campaign Endorsements' },
@@ -41,6 +44,23 @@ export const CampaignEndorsements: CollectionConfig = {
     // for a campaign that sends email, a thank-you to the endorser and a note
     // when it is published (src/lib/campaignEmail.ts).
     afterChange: [notifyNewEndorsement, campaignEndorsementEmails],
+    // Anonymous SORT on hidden fields: Payload checks field read access for
+    // `where` but not for `sort`, so `?sort=name` would place a hidden signer
+    // by their real name between visible neighbours. Anonymous reads may sort
+    // only by fields that are public on every entry; anything else is dropped
+    // (Payload's default order applies). Pinned in campaign-endorsements.int.spec.ts.
+    beforeOperation: [
+      ({ args, operation, req }) => {
+        if (operation !== 'read' || req.user) return args
+        const find = args as { sort?: string | string[] }
+        if (find.sort === undefined) return args
+        const keep = (Array.isArray(find.sort) ? find.sort : String(find.sort).split(','))
+          .map((s) => s.trim())
+          .filter((s) => PUBLIC_SORTS.has(s.replace(/^-/, '')))
+        find.sort = keep.length ? keep : undefined
+        return args
+      },
+    ],
     beforeValidate: [
       ({ data }) => {
         if (data?.fax) throw new Error('Invalid submission')

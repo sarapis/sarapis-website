@@ -143,6 +143,51 @@ describe('campaign-endorsements access', () => {
     expect(admin.name).toBe('Private Signer')
   })
 
+  it('ignores an anonymous sort on hidden fields, which would place a hidden signer by name', async () => {
+    // Created in this order, so the default (-createdAt) differs from name order.
+    for (const [name, displayPublicly] of [['Bob Hidden', false], ['Aaron Visible', true], ['Zed Visible', true]] as const) {
+      const doc = await payload.create({
+        collection: 'campaign-endorsements',
+        data: { name, email: 'sort@example.invalid', kind: 'individual', campaign: 'test-sort', displayPublicly, published: true },
+        overrideAccess: true,
+      })
+      created.push(doc.id)
+      await new Promise((r) => setTimeout(r, 15))
+    }
+    const order = async (sort?: string, user?: Record<string, unknown>) =>
+      (
+        await payload.find({
+          collection: 'campaign-endorsements',
+          where: { campaign: { equals: 'test-sort' } },
+          ...(sort ? { sort } : {}),
+          ...(user ? { user: user as never } : {}),
+          overrideAccess: false,
+        })
+      ).docs.map((d) => (d as { name?: string }).name ?? '(hidden)')
+
+    const byDefault = await order()
+    expect(byDefault).toEqual(['Zed Visible', 'Aaron Visible', '(hidden)'])
+    for (const sort of ['name', '-name', 'email', 'title,name', 'kind,name']) {
+      expect(await order(sort), `anonymous sort=${sort}`).toEqual(byDefault)
+    }
+    expect(await order('createdAt')).toEqual(['(hidden)', 'Aaron Visible', 'Zed Visible'])
+
+    // A signed-in user may still sort by name.
+    const users = await payload.find({ collection: 'users', limit: 1, overrideAccess: true })
+    let user = users.docs[0] as unknown as Record<string, unknown> | undefined
+    let madeUser: number | undefined
+    if (!user) {
+      user = (await payload.create({
+        collection: 'users',
+        data: { email: `sorter-${Date.now()}@example.invalid`, password: 'test-password-1234' },
+        overrideAccess: true,
+      })) as unknown as Record<string, unknown>
+      madeUser = user.id as number
+    }
+    expect(await order('name', { ...user, collection: 'users' })).toEqual(['Aaron Visible', 'Bob Hidden', 'Zed Visible'])
+    if (madeUser) await payload.delete({ collection: 'users', id: madeUser, overrideAccess: true })
+  })
+
   it('shows the name and quote of a signer who agreed, and of older entries that never answered', async () => {
     for (const displayPublicly of [true, undefined]) {
       const doc = await payload.create({

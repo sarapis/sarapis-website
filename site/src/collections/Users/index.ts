@@ -20,14 +20,21 @@ export const Users: CollectionConfig = {
   },
   auth: true,
   hooks: {
-    // A pass vouches for an email: re-pointing a granted account at another address must
-    // not carry it over. (By here `data.collabPass` is the stored value: field access has
-    // already replaced whatever the request sent.)
+    // A pass vouches for an email, so it must stay with the person who holds that inbox:
+    //  - re-pointing a granted account at another address must not carry it over;
+    //  - nor may another user set its password (any signed-in user may update any user,
+    //    and could then sign in as the holder and mint a ticket). The holder changing
+    //    their own password keeps it.
+    // (By here `data.collabPass` is the stored value: field access has already replaced
+    // whatever the request sent. `data.password` is still the plain value; Payload hashes
+    // it after this hook.)
     beforeChange: [
-      ({ data, operation, originalDoc }) => {
-        if (operation === 'update' && data.email !== undefined && !sameEmail(data.email, originalDoc?.email)) {
-          data.collabPass = false
-        }
+      ({ data, operation, originalDoc, req }) => {
+        if (operation !== 'update') return data
+        const emailChanged = data.email !== undefined && !sameEmail(data.email, originalDoc?.email)
+        const passwordSetByOther =
+          typeof data.password === 'string' && data.password !== '' && String(req.user?.id ?? '') !== String(originalDoc?.id ?? '')
+        if (emailChanged || passwordSetByOther) data.collabPass = false
         return data
       },
     ],
@@ -40,14 +47,15 @@ export const Users: CollectionConfig = {
     {
       // Gates "Sign in with the CMS" (src/endpoints/collab-pass.ts). Any signed-in user can
       // create users and change emails here, unverified, so only a maintainer may set it,
-      // out of band (see deploy/migration-round46.sql). Changing the email clears it.
+      // out of band (see deploy/migration-round46.sql). Changing the email, or another user
+      // setting the password, clears it.
       name: 'collabPass',
       type: 'checkbox',
       defaultValue: false,
       access: { create: () => false, update: () => false },
       admin: {
         description:
-          'May sign in to collab sites (comms-strat…) as this email. Set by a maintainer only; cleared when the email changes.',
+          'May sign in to collab sites (comms-strat…) as this email. Set by a maintainer only; cleared when the email changes or someone else sets the password.',
       },
     },
   ],

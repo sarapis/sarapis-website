@@ -13,7 +13,9 @@ import type { User } from '@/payload-types'
  *
  *  1. no request can set it (create or update): only a maintainer, out of band, can;
  *  2. changing a user's email clears it, so a granted account can't be re-pointed at
- *     someone else's address.
+ *     someone else's address;
+ *  3. another user setting its password clears it, so an editor can't take the account
+ *     over and sign in as the holder.
  *
  * Writes run with `overrideAccess: false` and a signed-in `user`, i.e. what any CMS editor
  * gets through /admin or REST.
@@ -76,6 +78,31 @@ describe('users.collabPass', () => {
       overrideAccess: false,
     })
     expect((await stored(granted.id)).collabPass).toBe(false)
+  })
+
+  it('clears the pass when another user sets its password, not when the holder does', async () => {
+    const holder = await make(`holder-${tag}@example.invalid`, { collabPass: true })
+    expect(holder.collabPass).toBe(true)
+
+    // The holder changing their own password keeps it.
+    await payload.update({
+      collection: 'users',
+      id: holder.id,
+      data: { password: 'holders-own-new-pw-1' },
+      user: holder,
+      overrideAccess: false,
+    })
+    expect((await stored(holder.id)).collabPass).toBe(true)
+
+    // An editor resetting it (then signing in as the holder) gets no pass with it.
+    await payload.update({
+      collection: 'users',
+      id: holder.id,
+      data: { password: 'editor-chosen-pw-1' },
+      user: editor,
+      overrideAccess: false,
+    })
+    expect((await stored(holder.id)).collabPass).toBe(false)
   })
 
   it('still lets a maintainer grant it out of band', async () => {

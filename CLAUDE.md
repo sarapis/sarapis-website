@@ -61,7 +61,9 @@ filter, not an FK.
   `displayPublicly`. An explicit `false` withholds name, title, organization, website, quote and logo from
   anonymous reads while the entry still counts; NULL (older entries) stays visible. It is a field rule that reads
   the document, and answers false when there is none, so anonymous `where` filters on those fields are refused
-  (otherwise `?where[name][equals]=` would find a hidden signer). Pinned in `campaign-endorsements.int.spec.ts`.
+  (otherwise `?where[name][equals]=` would find a hidden signer). Payload does NOT check field access for `sort`, so a
+  `beforeOperation` hook drops any anonymous sort outside `PUBLIC_SORTS` (`?sort=name` would place a hidden signer
+  between named neighbours). Both pinned in `campaign-endorsements.int.spec.ts`.
 - ⚠ **Campaign emails go to whatever address a stranger typed** (`src/lib/campaignEmail.ts`, `hooks/campaignEmails.ts`).
   So: FIXED TEXT in anything sent before review (no submitted name or message, or the form relays someone's words
   under our sender); one thank-you per address and campaign, one confirm email a day, compared case-insensitively;
@@ -113,9 +115,10 @@ on update; editorial fields (`published`, `pinned`, `project`, `summary`, …) a
 `https://<host>/auth/cms/callback?ticket=…`, a two-minute HMAC ticket naming their **email and nothing
 else** (the collab site's roster authorizes). Signed out → the admin login, then back. Only users with
 `collabPass` get a ticket (else 403): this CMS doesn't verify emails, so the pass can't be set from /admin
-or REST (a maintainer grants it in SQL, see `deploy/migration-round46.sql`) and changing the email clears it. Mints only for hosts
-in `COLLAB_PASS_HOSTS` (else 400); 503 until `COLLAB_PASS_SECRET` (≥ 32 chars, the collab Worker's
-`CMS_PASS_SECRET`) is set. The format is byte-compatible with the Field Guide CMS's copy and the template's
+or REST (a maintainer grants it in SQL, see `deploy/migration-round46.sql`); changing the email, or another user setting the
+password, clears it. Mints only for hosts in `COLLAB_PASS_HOSTS` (else 400); 503 until the host has a secret (≥ 32 chars, the
+collab Worker's `CMS_PASS_SECRET`): its own `COLLAB_PASS_SECRET_<HOST>` if set, else the shared `COLLAB_PASS_SECRET`. Give each
+host its own once there is more than one. The format is byte-compatible with the Field Guide CMS's copy and the template's
 verifier; `tests/int/collab-pass.int.spec.ts` pins both.
 
 ## Backups
