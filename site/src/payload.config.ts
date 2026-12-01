@@ -31,6 +31,7 @@ import { Homepage } from './globals/Homepage'
 import { plugins } from './plugins'
 import { defaultLexical } from '@/fields/defaultLexical'
 import { getServerSideURL } from './utilities/getURL'
+import { campaignConfirmEndpoint, campaignConfirmPageEndpoint } from './endpoints/campaignConfirm'
 import { collabPassStartEndpoint } from './endpoints/collab-pass'
 
 const filename = fileURLToPath(import.meta.url)
@@ -148,7 +149,9 @@ export default buildConfig({
   // "Sign in with the CMS" on collab-template sites (endpoints/collab-pass.ts): GET
   // /api/collab-pass/start. Proves an email; the collab site's roster decides. Off (503)
   // until COLLAB_PASS_SECRET is set, and mints only for hosts in COLLAB_PASS_HOSTS.
-  endpoints: [collabPassStartEndpoint],
+  // Double opt-in for campaign mailing lists (endpoints/campaignConfirm.ts): GET
+  // /api/campaign-confirm shows a button, POST adds the confirmed address to the list.
+  endpoints: [collabPassStartEndpoint, campaignConfirmPageEndpoint, campaignConfirmEndpoint],
   globals: [Header, Footer, Homepage].map(withFrontendRevalidationGlobal),
   plugins,
   secret: process.env.PAYLOAD_SECRET,

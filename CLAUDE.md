@@ -62,6 +62,10 @@ filter, not an FK.
   anonymous reads while the entry still counts; NULL (older entries) stays visible. It is a field rule that reads
   the document, and answers false when there is none, so anonymous `where` filters on those fields are refused
   (otherwise `?where[name][equals]=` would find a hidden signer). Pinned in `campaign-endorsements.int.spec.ts`.
+- ⚠ **Campaign emails go to whatever address a stranger typed** (`src/lib/campaignEmail.ts`, `hooks/campaignEmails.ts`).
+  So: FIXED TEXT in anything sent before review (no submitted name or message, or the form relays someone's words
+  under our sender); one thank-you per address and campaign, one confirm email a day, compared case-insensitively;
+  and the mailing list is double opt-in (only the signed link, `/api/campaign-confirm`, adds an address).
 - **New-endorsement email** (`src/hooks/notifyNewEndorsement.ts`): an `afterChange` hook on
   `campaign-endorsements` emails `ENDORSEMENT_NOTIFY_TO` through Resend's HTTP API (no email adapter is
   configured; it uses fetch) on create only, never on approval. Off unless `RESEND_API_KEY`,

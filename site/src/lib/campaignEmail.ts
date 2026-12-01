@@ -1,4 +1,7 @@
+import { createHmac, timingSafeEqual } from 'node:crypto'
 import type { Payload } from 'payload'
+
+import { getServerSideURL } from '../utilities/getURL'
 
 /**
  * Campaign email: the mailing list and the automatic emails for a campaign's
@@ -26,13 +29,26 @@ import type { Payload } from 'payload'
  *
  * Who gets what (the forms' promises: the endorse form says the email is used
  * "only to contact you about your endorsement and, if you ask, to send updates"):
- *   - the LIST gets only people who asked for updates: every campaign-signup
- *     (the homepage form, and an endorser who ticked "Send me updates");
+ *   - the LIST gets only people who asked for updates AND CONFIRMED it (double
+ *     opt-in). A homepage sign-up gets a "please confirm" email; an endorser
+ *     who ticked "Send me updates" finds the same link in their thank-you.
+ *     Opening the link (/api/campaign-confirm, endpoints/campaignConfirm.ts)
+ *     is what adds the address to the list and sends the welcome. Without it,
+ *     anyone could subscribe a stranger by typing their address into a form.
  *   - an endorser gets a thank-you, and a note when the endorsement is
- *     published: both about their own endorsement, so they go to everyone;
- *   - a new homepage sign-up gets a welcome. One from the endorse form doesn't
- *     (its thank-you already says updates will follow), nor does a repeat
- *     sign-up for the same campaign.
+ *     published: both about their own endorsement, so they go to everyone.
+ *
+ * ⚠ The forms are public and unauthenticated, so anyone can make this send to
+ * any address. Two rules keep that from being useful to an abuser:
+ *   - FIXED TEXT in anything sent before a person has reviewed the entry: no
+ *     submitted value (name, organization, message) ever goes into the
+ *     thank-you or the confirm email, or the form becomes a relay for someone
+ *     else's words under our sender. The "live" note goes out after review,
+ *     so it may use the reviewed entry.
+ *   - ONE AT A TIME per address, compared case-insensitively: a repeat
+ *     endorsement gets no second thank-you, and a sign-up gets at most one
+ *     confirm email a day. See hooks/campaignEmails.ts; pinned by
+ *     tests/int/campaign-emails.int.spec.ts.
  *
  * Nothing here ever fails a submission: callers fire and forget, and every
  * Resend error is logged, not thrown.
@@ -64,8 +80,12 @@ export type CampaignConfig = {
 type Endorsement = Record<string, any>
 
 type CampaignMessages = {
+  /** After the address is confirmed. */
   welcome: () => Message
-  endorsementThanks: (e: Endorsement) => Message
+  /** Double opt-in. Built-in words only: a template would have to carry the link. */
+  confirm: (confirmUrl: string) => Message
+  /** FIXED TEXT (see the ⚠ above). `confirmUrl` is set when the endorser asked for updates. */
+  endorsementThanks: (e: Endorsement, confirmUrl?: string) => Message
   endorsementLive: (e: Endorsement) => Message
 }
 
@@ -143,6 +163,41 @@ export async function addToList(payload: Payload, cfg: CampaignConfig, email: st
   const who = encodeURIComponent(email)
   await resend(payload, `segment ${cfg.campaign}`, `/contacts/${who}/segments/${cfg.segmentId}`, 'POST')
   if (topics) await resend(payload, `topic ${cfg.campaign}`, `/contacts/${who}/topics`, 'PATCH', topics)
+}
+
+/** Trimmed and lower-cased: how addresses are compared and signed. */
+export const normalEmail = (email: unknown): string => String(email ?? '').trim().toLowerCase()
+
+function confirmSecret(): string {
+  const secret = process.env.PAYLOAD_SECRET
+  if (!secret) throw new Error('campaign confirm: PAYLOAD_SECRET is not set')
+  // Derived, so a confirm token can never double as anything else signed with PAYLOAD_SECRET.
+  return createHmac('sha256', secret).update('campaign-confirm/v1').digest('hex')
+}
+
+/**
+ * The double opt-in token: an HMAC of the campaign and the address. Only
+ * someone who reads mail at that address ever sees it, so presenting it proves
+ * they asked. Stateless, and the same every time, so a second confirm email
+ * carries the same link as the first.
+ */
+export function confirmToken(campaign: string, email: string): string {
+  return createHmac('sha256', confirmSecret())
+    .update(`${campaign}\n${normalEmail(email)}`)
+    .digest()
+    .toString('base64url')
+}
+
+export function verifyConfirmToken(campaign: string, email: string, token: string): boolean {
+  if (!campaign || !email || !token) return false
+  const want = Buffer.from(confirmToken(campaign, email))
+  const got = Buffer.from(token)
+  return want.length === got.length && timingSafeEqual(want, got)
+}
+
+export function confirmUrl(campaign: string, email: string): string {
+  const q = new URLSearchParams({ c: campaign, e: normalEmail(email), t: confirmToken(campaign, email) })
+  return `${getServerSideURL()}/api/campaign-confirm?${q}`
 }
 
 /** HTML-escapes a value going into a template: names come from public forms. */
@@ -234,29 +289,43 @@ const MESSAGES: Record<string, CampaignMessages> = {
       ].join('\n'),
     }),
 
-    endorsementThanks: (e) => {
-      const hi = firstName(e)
-      const onBehalf = e.kind === 'organization' && e.name ? ` on behalf of ${e.name}` : ''
+    confirm: (url) => ({
+      subject: 'Please confirm: updates on the campaign for an NYC OSPO',
+      text: [
+        'Hello,',
+        '',
+        'Someone, probably you, asked for updates on the campaign for an Open Source Program Office for New York City at this address.',
+        '',
+        `To confirm, open this link: ${url}`,
+        '',
+        'If it was not you, ignore this email: you will not be added to the list.',
+        ...OSPO_SIGNOFF,
+      ].join('\n'),
+    }),
+
+    // FIXED TEXT (see the ⚠ at the top): no name, no "on behalf of". The
+    // template keeps its variables, filled with fixed values, so the published
+    // Resend template works unchanged.
+    endorsementThanks: (e, confirm) => {
+      const updatesNote = confirm ? `You also asked for campaign updates. To confirm, open this link: ${confirm}` : null
       return {
         template: {
           alias: 'nyc-ospo-endorsement-thanks',
           variables: {
-            GREETING_NAME: hi ?? 'there',
-            ON_BEHALF: onBehalf,
+            GREETING_NAME: 'there',
+            ON_BEHALF: '',
             NAME_NOTE:
               e.displayPublicly === false
                 ? ' You asked not to be listed by name, so your endorsement will be counted without your name.'
                 : '',
-            UPDATES_NOTE: e.wantsUpdates
-              ? ' You also asked for campaign updates, so we will write occasionally when there is news.'
-              : '',
+            UPDATES_NOTE: updatesNote ? ` ${updatesNote}` : '',
           },
         },
         subject: 'Thank you for endorsing an NYC OSPO',
         text: [
-          hi ? `Hi ${hi},` : 'Hello,',
+          'Hello,',
           '',
-          `Thank you for endorsing the proposal for an Open Source Program Office for New York City${onBehalf}.`,
+          'Thank you for endorsing the proposal for an Open Source Program Office for New York City.',
           '',
           'What happens next: we read every endorsement before it appears on the page, and we will email you when yours is live.',
           e.displayPublicly === false
@@ -264,8 +333,8 @@ const MESSAGES: Record<string, CampaignMessages> = {
             : null,
           '',
           `Every endorsement makes the case stronger, and so does every person who hears about it. Please share the proposal with your network: ${OSPO}/endorse`,
-          e.wantsUpdates ? '' : null,
-          e.wantsUpdates ? 'You also asked for campaign updates, so we will write occasionally when there is news.' : null,
+          updatesNote ? '' : null,
+          updatesNote,
           '',
           'Reply any time if you have a question or want to get involved.',
           ...OSPO_SIGNOFF,
