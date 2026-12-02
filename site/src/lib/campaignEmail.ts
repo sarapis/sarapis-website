@@ -10,7 +10,7 @@ import { getServerSideURL } from '../utilities/getURL'
  *
  * A campaign takes part only when BOTH hold:
  *   - it has words in MESSAGES below (today only `nyc-ospo`,
- *     ospo.opensource.nyc), and
+ *     ospo.nyc, formerly ospo.opensource.nyc), and
  *   - the server has RESEND_API_KEY and CAMPAIGN_EMAIL_<KEY>_FROM, where <KEY>
  *     is the campaign key upper-cased with non-alphanumerics as "_"
  *     (nyc-ospo → NYC_OSPO).
@@ -265,7 +265,7 @@ export function firstName(e: Endorsement): string | null {
 // from the team, not newsletters. To change what people get, edit the
 // templates in Resend; change these only for the fallback (needs a deploy).
 
-const OSPO = 'https://ospo.opensource.nyc'
+const OSPO = 'https://ospo.nyc'
 const OSPO_SIGNOFF = ['', 'The NYC OSPO campaign team at Sarapis', OSPO]
 const OSPO_FOOTER = (why: string) => ['', '—', why, 'To stop these emails, reply with "unsubscribe".']
 

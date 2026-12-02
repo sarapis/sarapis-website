@@ -214,7 +214,7 @@ describe('campaign emails', () => {
     await payload.update({ collection: 'campaign-endorsements', id: doc.id, data: { published: true }, overrideAccess: true })
     await vi.waitFor(() => expect(emails(fetchMock)).toHaveLength(2))
     expect(emails(fetchMock)[1].subject).toBe('Your endorsement of an NYC OSPO is live')
-    expect(emails(fetchMock)[1].text).toContain('https://ospo.opensource.nyc/endorse#endorsers')
+    expect(emails(fetchMock)[1].text).toContain('https://ospo.nyc/endorse#endorsers')
 
     await payload.update({ collection: 'campaign-endorsements', id: doc.id, data: { quote: 'Again.' }, overrideAccess: true })
     await settle()
@@ -301,7 +301,7 @@ describe('campaign emails', () => {
     const [tpl, text] = emails(fetchMock)
     expect(tpl.template.id).toBe('nyc-ospo-welcome')
     expect(text.subject).toBe('Thanks for following the campaign for an NYC OSPO')
-    expect(text.text).toContain('https://ospo.opensource.nyc/endorse')
+    expect(text.text).toContain('https://ospo.nyc/endorse')
     delete process.env.CAMPAIGN_EMAIL_NYC_OSPO_USE_TEMPLATES
   })
 

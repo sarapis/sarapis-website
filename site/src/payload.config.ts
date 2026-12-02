@@ -142,7 +142,12 @@ export default buildConfig({
     'https://www.opensource.nyc',
     // The campaign for an NYC Open Source Program Office (sarapis/ospo-nyc),
     // on Cloudflare since 2026-10-14. Its "Get updates" form posts to
-    // campaign-signups and contact-submissions.
+    // campaign-signups and contact-submissions; the endorse form to
+    // campaign-endorsements. Moving to ospo.nyc (2026-12): the new host and
+    // its www are listed BEFORE the switch, and the old host stays for the
+    // reason above (open tabs post with the old Origin even after the 301).
+    'https://ospo.nyc',
+    'https://www.ospo.nyc',
     'https://ospo.opensource.nyc',
     ...(process.env.CORS_ORIGINS?.split(',').map((o) => o.trim()) ?? []),
   ].filter(Boolean),
