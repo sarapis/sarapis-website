@@ -128,7 +128,11 @@ describe('campaign emails', () => {
     configure()
     const fetchMock = stubFetch()
     const url = confirmUrl('nyc-ospo', 'Confirm@Example.invalid')
-    expect(url.startsWith(`${process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000'}/api/campaign-confirm?`)).toBe(true)
+    // nyc-ospo's link opens the campaign site's page, which POSTs the same query here.
+    expect(url.startsWith('https://ospo.nyc/confirm?')).toBe(true)
+    expect(confirmUrl('no-page-campaign', 'a@example.invalid').startsWith(
+      `${process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000'}/api/campaign-confirm?`,
+    )).toBe(true)
 
     const shown = await hit(campaignConfirmPageEndpoint, url)
     expect(shown.status).toBe(200)

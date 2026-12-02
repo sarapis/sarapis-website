@@ -32,8 +32,9 @@ import { getServerSideURL } from '../utilities/getURL'
  *   - the LIST gets only people who asked for updates AND CONFIRMED it (double
  *     opt-in). A homepage sign-up gets a "please confirm" email; an endorser
  *     who ticked "Send me updates" finds the same link in their thank-you.
- *     Opening the link (/api/campaign-confirm, endpoints/campaignConfirm.ts)
- *     is what adds the address to the list and sends the welcome. Without it,
+ *     The link opens the campaign site's confirm page (CONFIRM_PAGES), or
+ *     /api/campaign-confirm (endpoints/campaignConfirm.ts) for a campaign
+ *     without one; its button POSTs to /api/campaign-confirm, which is what adds the address to the list and sends the welcome. Without it,
  *     anyone could subscribe a stranger by typing their address into a form.
  *   - an endorser gets a thank-you, and a note when the endorsement is
  *     published: both about their own endorsement, so they go to everyone.
@@ -195,9 +196,21 @@ export function verifyConfirmToken(campaign: string, email: string, token: strin
   return want.length === got.length && timingSafeEqual(want, got)
 }
 
+/**
+ * Where a campaign's confirm link lands: the campaign site's own page, which
+ * shows the same "Confirm" button and POSTs the link's query back to
+ * /api/campaign-confirm from the browser. ⚠ That page's origin must be in
+ * `cors` (payload.config.ts), or the button fails. A campaign without one
+ * gets this CMS's own page (endpoints/campaignConfirm.ts), which also keeps
+ * answering every link already sent.
+ */
+const CONFIRM_PAGES: Record<string, string> = {
+  'nyc-ospo': 'https://ospo.nyc/confirm', // sarapis/ospo-nyc src/app/confirm
+}
+
 export function confirmUrl(campaign: string, email: string): string {
   const q = new URLSearchParams({ c: campaign, e: normalEmail(email), t: confirmToken(campaign, email) })
-  return `${getServerSideURL()}/api/campaign-confirm?${q}`
+  return `${CONFIRM_PAGES[campaign] ?? `${getServerSideURL()}/api/campaign-confirm`}?${q}`
 }
 
 /** HTML-escapes a value going into a template: names come from public forms. */
