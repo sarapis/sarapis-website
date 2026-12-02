@@ -156,6 +156,8 @@ export default buildConfig({
   // until COLLAB_PASS_SECRET is set, and mints only for hosts in COLLAB_PASS_HOSTS.
   // Double opt-in for campaign mailing lists (endpoints/campaignConfirm.ts): GET
   // /api/campaign-confirm shows a button, POST adds the confirmed address to the list.
+  // nyc-ospo's links open https://ospo.nyc/confirm, which POSTs here, so that origin
+  // must stay in `cors` below.
   endpoints: [collabPassStartEndpoint, campaignConfirmPageEndpoint, campaignConfirmEndpoint],
   globals: [Header, Footer, Homepage].map(withFrontendRevalidationGlobal),
   plugins,

@@ -4,8 +4,12 @@
  *   GET  /api/campaign-confirm?c=<campaign>&e=<email>&t=<token>  a page with a "Confirm" button
  *   POST /api/campaign-confirm?c=…&e=…&t=…                       adds the address to the list
  *
- * The link arrives in the "please confirm" email (or an endorser's thank-you),
- * and `t` is an HMAC of the campaign and the address (`confirmToken`), so only
+ * The link arrives in the "please confirm" email (or an endorser's thank-you).
+ * For a campaign with its own confirm page (`CONFIRM_PAGES` in
+ * lib/campaignEmail.ts, e.g. https://ospo.nyc/confirm) the link opens that
+ * page, whose button POSTs here from the browser (CORS); the GET page below
+ * serves the other campaigns and every link sent before 2026-12-02.
+ * Either way, `t` is an HMAC of the campaign and the address (`confirmToken`), so only
  * someone reading that inbox can present it. GET changes nothing, because mail
  * scanners and link previews open links on their own; the button POSTs.
  *
