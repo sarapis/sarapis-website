@@ -213,6 +213,26 @@ export function isInternalLine(line: string): boolean {
   return INTERNAL_MARKER.test(line)
 }
 
+/**
+ * GitHub accounts whose work auto-publishes to the public feed: Sarapis's own people.
+ * Everyone else's activity (outside contributors, bots) is created unpublished for
+ * manual curation. PUBLISH_ACTORS (comma-separated logins) replaces this list.
+ */
+export const DEFAULT_PUBLISH_ACTORS = ['devinbalkind', 'oliviacroteau667']
+
+export function parsePublishActors(env: string | undefined): string[] {
+  const list = (env || '')
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean)
+  return list.length ? list : DEFAULT_PUBLISH_ACTORS
+}
+
+/** The create-time gate: one of the event's GitHub-attributed logins is a publish actor, and it isn't all internal process. */
+export function shouldAutoPublish(logins: string[], internalOnly: boolean, actors: string[]): boolean {
+  return !internalOnly && logins.some((l) => actors.includes(l.toLowerCase()))
+}
+
 /** Sentinel the summarizer returns when nothing in its input is publishable. */
 const NOTHING_PUBLIC = 'NOTHING_PUBLIC'
 
@@ -397,10 +417,7 @@ export async function syncGithub({
   // so the public timeline defaults to our own work; everyone else's activity is
   // created unpublished for manual curation. `published` is never touched on
   // update, so any manual publish/unpublish sticks across syncs.
-  const publishActors = (process.env.PUBLISH_ACTORS || 'devinbalkind')
-    .split(',')
-    .map((s) => s.trim().toLowerCase())
-    .filter(Boolean)
+  const publishActors = parsePublishActors(process.env.PUBLISH_ACTORS)
 
   // ---- AI summaries (Gemini) ----------------------------------------------
   // For each new commit-day / PR event we ask Gemini for a 2–3 line plain-text
@@ -512,7 +529,7 @@ export async function syncGithub({
     // curator's decision always wins.
     internalOnly = false,
   ) {
-    const autoPublish = !internalOnly && logins.some((l) => publishActors.includes(l.toLowerCase()))
+    const autoPublish = shouldAutoPublish(logins, internalOnly, publishActors)
     const createOverrides = autoPublish ? { published: true } : {}
     const res = await upsert('activity-events', 'externalId', source.externalId as string, source, seedIfEmpty, createOverrides)
     if (res === 'created') summary.events.created++

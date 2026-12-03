@@ -90,7 +90,7 @@ on update; editorial fields (`published`, `pinned`, `project`, `summary`, …) a
 
 - Owners come from `SYNC_OWNERS`, which **replaces** the defaults rather than extending them.
   Per-owner fine-grained tokens: `GITHUB_TOKEN_<OWNER uppercased>`, falling back to `GITHUB_TOKEN`.
-- Auto-publish only for `PUBLISH_ACTORS` logins. The gate reads GitHub-attributed accounts only, never the
+- Auto-publish only for `PUBLISH_ACTORS` logins (default: Devin and Olivia, `DEFAULT_PUBLISH_ACTORS`). The gate reads GitHub-attributed accounts only, never the
   free-text git `user.name`; this is pinned by `tests/int/github-sync-publish-gate.int.spec.ts`.
 - **Internal engineering process is kept off the public feed** at the commit-*message* level
   (`isInternalLine`), not the event level, because one day mixes real work with deploy churn.
