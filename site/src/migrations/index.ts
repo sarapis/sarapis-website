@@ -5,6 +5,7 @@ import * as migration_20261021_140100_projects_logo_screenshot from './20261021_
 import * as migration_20261021_140200_homepage_board_portrait from './20261021_140200_homepage_board_portrait';
 import * as migration_20261118_120000_endorsements_display_quote_logo from './20261118_120000_endorsements_display_quote_logo';
 import * as migration_20261202_120000_homepage_active_projects_relationship from './20261202_120000_homepage_active_projects_relationship';
+import * as migration_20261203_120000_repos_hide_activity from './20261203_120000_repos_hide_activity';
 
 export const migrations = [
   {
@@ -41,5 +42,10 @@ export const migrations = [
     up: migration_20261202_120000_homepage_active_projects_relationship.up,
     down: migration_20261202_120000_homepage_active_projects_relationship.down,
     name: '20261202_120000_homepage_active_projects_relationship',
+  },
+  {
+    up: migration_20261203_120000_repos_hide_activity.up,
+    down: migration_20261203_120000_repos_hide_activity.down,
+    name: '20261203_120000_repos_hide_activity',
   },
 ];

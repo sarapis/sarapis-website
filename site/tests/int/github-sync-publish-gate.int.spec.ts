@@ -1,6 +1,11 @@
 import { describe, it, expect } from 'vitest'
 
-import { aggregateCommitsByDay, type GhCommit } from '@/endpoints/github-sync'
+import {
+  aggregateCommitsByDay,
+  parsePublishActors,
+  shouldAutoPublish,
+  type GhCommit,
+} from '@/endpoints/github-sync'
 
 /**
  * Commit-day events auto-publish to the PUBLIC activity feed when one of their
@@ -65,5 +70,36 @@ describe('github-sync auto-publish gate', () => {
       commit({ login: 'b', date: '2026-09-24T01:00:00Z' }),
     ])
     expect([...days.keys()].sort()).toEqual(['2026-09-23', '2026-09-24'])
+  })
+})
+
+describe('github-sync publish actors', () => {
+  it('defaults to Devin and Olivia', () => {
+    expect(parsePublishActors(undefined)).toEqual(['devinbalkind', 'oliviacroteau667'])
+    expect(parsePublishActors(' , ')).toEqual(['devinbalkind', 'oliviacroteau667'])
+  })
+
+  it('lets PUBLISH_ACTORS replace the list', () => {
+    expect(parsePublishActors('Someone, other ')).toEqual(['someone', 'other'])
+  })
+
+  const actors = parsePublishActors(undefined)
+
+  it('publishes a day with one of our people on it, case-insensitively', () => {
+    expect(shouldAutoPublish(['mstem', 'OliviaCroteau667'], false, actors)).toBe(true)
+    expect(shouldAutoPublish(['devinbalkind'], false, actors)).toBe(true)
+  })
+
+  it('leaves outside contributors and bots for manual curation', () => {
+    expect(shouldAutoPublish(['mstem', 'dependabot[bot]'], false, actors)).toBe(false)
+    expect(shouldAutoPublish([], false, actors)).toBe(false)
+  })
+
+  it('matches whole logins only', () => {
+    expect(shouldAutoPublish(['oliviacroteau667x', 'xdevinbalkind'], false, actors)).toBe(false)
+  })
+
+  it('never auto-publishes internal process', () => {
+    expect(shouldAutoPublish(['oliviacroteau667'], true, actors)).toBe(false)
   })
 })
