@@ -38,10 +38,11 @@ const dmSerifDisplay = DM_Serif_Display({
 import { AdminBar } from '@/components/AdminBar'
 import { Providers } from '@/providers'
 import { InitTheme } from '@/providers/Theme/InitTheme'
-import { mergeOpenGraph } from '@/utilities/mergeOpenGraph'
+import { pageMeta } from '@/utilities/pageMeta'
 import { draftMode } from 'next/headers'
 
 import './globals.css'
+import { Analytics } from './Analytics'
 import { getServerSideURL } from '@/utilities/getURL'
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
@@ -65,16 +66,20 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 
           {children}
         </Providers>
+        <Analytics />
       </body>
     </html>
   )
 }
 
+// Defaults only. Every public page sets its own through pageMeta() (Next replaces,
+// rather than merges, a parent's openGraph/twitter), and its own canonical URL.
+const { title, description, openGraph, twitter } = pageMeta({ path: '/' })
 export const metadata: Metadata = {
   metadataBase: new URL(getServerSideURL()),
-  openGraph: mergeOpenGraph(),
-  twitter: {
-    card: 'summary_large_image',
-    creator: '@payloadcms',
-  },
+  applicationName: 'Sarapis',
+  title,
+  description,
+  openGraph: { ...openGraph, url: undefined },
+  twitter,
 }

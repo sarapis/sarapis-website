@@ -21,11 +21,28 @@ import { cachedQuery } from '@/utilities/cachedQuery'
 async function loadAllProjects(): Promise<{ allProjects: any[]; meta: ProjectMeta }> {
   const raw = await cachedQuery('projects-all', async () => {
     const payload = await getPayload({ config: configPromise })
-    const res = await payload.find({ collection: 'projects', where: { published: { equals: true } }, sort: 'name', limit: 200, depth: 1 })
-    const meta = await loadProjectMeta(payload, (res.docs as any[]).map((p) => p.id))
-    return { projects: res.docs as any[], latest: [...meta.latest], repos: [...meta.repos], updated: [...meta.updated] }
+    const res = await payload.find({
+      collection: 'projects',
+      where: { published: { equals: true } },
+      sort: 'name',
+      limit: 200,
+      depth: 1,
+    })
+    const meta = await loadProjectMeta(
+      payload,
+      (res.docs as any[]).map((p) => p.id),
+    )
+    return {
+      projects: res.docs as any[],
+      latest: [...meta.latest],
+      repos: [...meta.repos],
+      updated: [...meta.updated],
+    }
   })
-  return { allProjects: raw.projects, meta: { latest: new Map(raw.latest), repos: new Map(raw.repos), updated: new Map(raw.updated) } }
+  return {
+    allProjects: raw.projects,
+    meta: { latest: new Map(raw.latest), repos: new Map(raw.repos), updated: new Map(raw.updated) },
+  }
 }
 
 const REGIONS = [
@@ -47,6 +64,7 @@ export async function ProjectsView({
   region,
   pstatus = null,
   restrictActive = false,
+  featuredIds = [],
   showStatusFilter = false,
   heading,
   metaSlot,
@@ -56,6 +74,9 @@ export async function ProjectsView({
   region: 'all' | 'nyc' | 'global'
   pstatus?: string | null
   restrictActive?: boolean
+  /** Home: the curated "Active projects" (Homepage › Active projects), in order. Shown
+   *  instead of the full list while no region or status filter is picked. */
+  featuredIds?: (number | string)[]
   showStatusFilter?: boolean
   heading: string
   metaSlot?: React.ReactNode
@@ -63,7 +84,8 @@ export async function ProjectsView({
   const { allProjects, meta } = await loadAllProjects()
 
   const pId = (p: any) => p?.id
-  const parentId = (p: any) => (p?.parent && typeof p.parent === 'object' ? p.parent.id : p.parent) ?? null
+  const parentId = (p: any) =>
+    (p?.parent && typeof p.parent === 'object' ? p.parent.id : p.parent) ?? null
   const regionOf = (p: any) => (p?.region === 'global' ? 'global' : 'nyc')
   // Home restricts to active projects; the All Projects page shows every status.
   const inScope = (p: any) => (restrictActive ? p.status === 'active' : true)
@@ -87,21 +109,33 @@ export async function ProjectsView({
   // item on the project or any of its apps). Pinned projects (the "pinned" checkbox
   // in the admin) override that and take the top row as up to two large cards.
   const byName = (x: any, y: any) => String(x.name).localeCompare(String(y.name))
-  const lastAt = (p: any) => [p, ...kidsOf(p)].map((x) => meta.updated.get(x.id) || '').reduce((m, d) => (d > m ? d : m), '')
+  const lastAt = (p: any) =>
+    [p, ...kidsOf(p)].map((x) => meta.updated.get(x.id) || '').reduce((m, d) => (d > m ? d : m), '')
   const byRecent = (x: any, y: any) => lastAt(y).localeCompare(lastAt(x)) || byName(x, y)
-  const pinned = topLevel.filter((p) => p.pinned).sort(byRecent).slice(0, 2)
+  const pinned = topLevel
+    .filter((p) => p.pinned)
+    .sort(byRecent)
+    .slice(0, 2)
   const pinnedIds = new Set(pinned.map(pId))
   const rest = topLevel.filter((p) => !pinnedIds.has(pId(p))).sort(byRecent)
 
-  const cards: ProjectCardData[] = [
-    ...pinned.map((p) => ({
-      ...cardFor(p, kidsOf(p), meta),
-      featured: true,
-      span: pinned.length === 1 ? 'rd-span-6' : 'rd-span-3',
-      ratio: pinned.length === 1 ? '16 / 10' : '4 / 3',
-    })),
-    ...rest.map((p) => ({ ...cardFor(p, kidsOf(p), meta), span: 'rd-span-2' })),
-  ]
+  const byId = new Map(topLevel.map((p) => [String(pId(p)), p]))
+  const curated =
+    region === 'all' && !pstatus
+      ? featuredIds.map((id) => byId.get(String(id))).filter(Boolean)
+      : []
+
+  const cards: ProjectCardData[] = curated.length
+    ? curated.map((p) => ({ ...cardFor(p, kidsOf(p), meta), span: 'rd-span-2' }))
+    : [
+        ...pinned.map((p) => ({
+          ...cardFor(p, kidsOf(p), meta),
+          featured: true,
+          span: pinned.length === 1 ? 'rd-span-6' : 'rd-span-3',
+          ratio: pinned.length === 1 ? '16 / 10' : '4 / 3',
+        })),
+        ...rest.map((p) => ({ ...cardFor(p, kidsOf(p), meta), span: 'rd-span-2' })),
+      ]
 
   const regionHref = (r: string) => {
     const u = new URLSearchParams()
@@ -124,7 +158,12 @@ export async function ProjectsView({
         <h2 className="rd-h2">{heading}</h2>
         <div className="rd-carctl">
           {REGIONS.map((r) => (
-            <Link key={r.key} className={`sds-chip${region === r.key ? ' sds-chip--active' : ''}`} href={regionHref(r.key)} scroll={false}>
+            <Link
+              key={r.key}
+              className={`sds-chip${region === r.key ? ' sds-chip--active' : ''}`}
+              href={regionHref(r.key)}
+              scroll={false}
+            >
               {r.name}
             </Link>
           ))}
@@ -137,7 +176,12 @@ export async function ProjectsView({
         <div className="rd-filterrow">
           <span className="rd-label">Status</span>
           {PROJECT_STATUSES.map((s) => (
-            <Link key={s.label} className={`sds-chip${(pstatus || null) === s.value ? ' sds-chip--active' : ''}`} href={chipHref(s.value)} scroll={false}>
+            <Link
+              key={s.label}
+              className={`sds-chip${(pstatus || null) === s.value ? ' sds-chip--active' : ''}`}
+              href={chipHref(s.value)}
+              scroll={false}
+            >
               {s.label}
             </Link>
           ))}

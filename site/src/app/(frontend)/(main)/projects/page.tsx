@@ -3,14 +3,17 @@ import Link from 'next/link'
 import type { Metadata } from 'next'
 import '../../home.css'
 import { ProjectsView } from '../../ProjectsView'
+import { ogCard, pageMeta } from '@/utilities/pageMeta'
 
 export const dynamic = 'force-dynamic'
 
-export const metadata: Metadata = {
-  title: 'All Projects · Sarapis',
+export const metadata: Metadata = pageMeta({
+  title: 'All Projects',
   description:
     'Every Sarapis project — flagships, the projects inside them, and standalone tools — across New York City and the wider open-source commons, at every stage.',
-}
+  path: '/projects',
+  image: ogCard('site', 'projects'),
+})
 
 export default async function AllProjectsPage({
   searchParams,

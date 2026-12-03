@@ -8,7 +8,6 @@ export type NavItem = { label: string; href: string; id?: string }
 
 export const SITE_NAV: NavItem[] = [
   { label: 'Projects', href: '/#projects', id: 'projects' },
-  { label: 'In the open', href: '/#open', id: 'open' },
   { label: 'Posts', href: '/#posts', id: 'posts' },
   { label: 'Services', href: '/#services', id: 'services' },
   { label: 'About', href: '/#about', id: 'about' },

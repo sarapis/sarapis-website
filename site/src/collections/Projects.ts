@@ -19,8 +19,7 @@ const FOCUS_AREAS = [
  * every consumer, including the REST API, instead of six render-site guards.
  */
 const blankToNull = [
-  ({ value }: { value?: unknown }) =>
-    typeof value === 'string' ? value.trim() || null : value,
+  ({ value }: { value?: unknown }) => (typeof value === 'string' ? value.trim() || null : value),
 ]
 
 /**
@@ -29,8 +28,17 @@ const blankToNull = [
  */
 export const Projects: CollectionConfig = {
   slug: 'projects',
-  access: { create: authenticated, delete: authenticated, read: publishedOnly, update: authenticated },
-  admin: { useAsTitle: 'name', group: 'Activity', defaultColumns: ['name', 'status', 'focusArea', 'published'] },
+  access: {
+    create: authenticated,
+    delete: authenticated,
+    read: publishedOnly,
+    update: authenticated,
+  },
+  admin: {
+    useAsTitle: 'name',
+    group: 'Activity',
+    defaultColumns: ['name', 'status', 'focusArea', 'published'],
+  },
   fields: [
     { name: 'name', type: 'text', required: true },
     {
@@ -52,7 +60,9 @@ export const Projects: CollectionConfig = {
         { label: 'New York City', value: 'nyc' },
         { label: 'Global', value: 'global' },
       ],
-      admin: { description: 'Which region tab this project shows under on the home Projects section.' },
+      admin: {
+        description: 'Which region tab this project shows under on the home Projects section.',
+      },
     },
     {
       name: 'role',
@@ -89,7 +99,9 @@ export const Projects: CollectionConfig = {
       name: 'site',
       type: 'text',
       label: 'Project website',
-      admin: { description: 'Public site URL (shown as the ↗ project-home link), e.g. databook.nyc.' },
+      admin: {
+        description: 'Public site URL (shown as the ↗ project-home link), e.g. databook.nyc.',
+      },
     },
     {
       name: 'logo',
@@ -120,13 +132,27 @@ export const Projects: CollectionConfig = {
       validate: (value: any, { id }: { id?: string | number }) =>
         value && id && String(value) === String(id) ? 'A project cannot be its own parent.' : true,
     },
+    {
+      // Shown as a tag beside this project in its parent's "Related projects" row.
+      name: 'relationship',
+      type: 'text',
+      maxLength: 40,
+      hooks: { beforeChange: blankToNull },
+      admin: {
+        description:
+          'How this project relates to its parent, shown as a tag on the parent’s page (e.g. "Feature", "Integration", "Fork"). Only matters when a parent is set.',
+      },
+    },
     { name: 'summary', type: 'textarea' },
     {
       name: 'projectLeader',
       type: 'text',
       label: 'Project leader',
       hooks: { beforeValidate: blankToNull },
-      admin: { description: 'Person who leads this project. Shown in the profile header, the projects list cards, and the child rows. Leave blank to hide it.' },
+      admin: {
+        description:
+          'Person who leads this project. Shown in the profile header, the projects list cards, and the child rows. Leave blank to hide it.',
+      },
     },
     {
       name: 'sarapisRole',
@@ -138,7 +164,12 @@ export const Projects: CollectionConfig = {
           "What Sarapis does on this project, e.g. stewardship, hosting, development. Shown in the profile header. NOT the 'Lineage role' field above (flagship/child/standalone) - that one is about how projects nest.",
       },
     },
-    { name: 'workspaceTags', type: 'text', hasMany: true, admin: { description: 'Free-text workspace labels (e.g. Databook2).' } },
+    {
+      name: 'workspaceTags',
+      type: 'text',
+      hasMany: true,
+      admin: { description: 'Free-text workspace labels (e.g. Databook2).' },
+    },
     {
       name: 'repos',
       type: 'join',

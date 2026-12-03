@@ -2,13 +2,17 @@ import React from 'react'
 import Link from 'next/link'
 import type { Metadata } from 'next'
 import '../../../home.css'
+import { ogCard, pageMeta } from '@/utilities/pageMeta'
 
 export const dynamic = 'force-dynamic'
 
-export const metadata: Metadata = {
-  title: 'Thank you · Sarapis',
-  description: 'Thank you for supporting Sarapis.',
-}
+export const metadata: Metadata = pageMeta({
+  title: 'Thank you',
+  description:
+    'Thank you for supporting Sarapis.',
+  path: '/donate/thanks',
+  image: ogCard('site', 'donate'), noindex: true,
+})
 
 /** Return page for Stripe Embedded Checkout. Verifies the session server-side
  *  (best-effort) so a completed payment gets a confirmed message. */

@@ -20,7 +20,11 @@ export function LetsTalk() {
   // panel when it opens (it renders after the footer, so tabbing there would cross the
   // whole page), and back to the pill when it closes.
   useEffect(() => {
-    if (open) (panelRef.current?.querySelector<HTMLElement>('input[name=name]') ?? panelRef.current?.querySelector<HTMLElement>('.rd-talk__x'))?.focus()
+    if (open)
+      (
+        panelRef.current?.querySelector<HTMLElement>('input[name=name]') ??
+        panelRef.current?.querySelector<HTMLElement>('.rd-talk__x')
+      )?.focus()
     else if (wasOpen.current) pillRef.current?.focus()
     wasOpen.current = open
   }, [open])
@@ -77,28 +81,59 @@ export function LetsTalk() {
   }
 
   return (
-    <div className="rd-talk">
+    <div className={open ? 'rd-talk rd-talk--open' : 'rd-talk'}>
+      {/* Phones only (CSS): the open panel is a bottom sheet over a dimmed page; tapping the page closes it. */}
+      {open && <div className="rd-talk__scrim" aria-hidden="true" onClick={() => setOpen(false)} />}
       {open ? (
-        <section className="rd-talk__panel" id="rd-talk-panel" aria-label="Contact Sarapis" ref={panelRef}>
+        <section
+          className="rd-talk__panel"
+          id="rd-talk-panel"
+          aria-label="Contact Sarapis"
+          ref={panelRef}
+        >
           <div className="rd-talk__top">
             <h2 className="rd-talk__title">Building something for the public good?</h2>
-            <button type="button" className="rd-talk__x" aria-label="Collapse" aria-expanded="true" aria-controls="rd-talk-panel" onClick={() => setOpen(false)}>
+            <button
+              type="button"
+              className="rd-talk__x"
+              aria-label="Collapse"
+              aria-expanded="true"
+              aria-controls="rd-talk-panel"
+              onClick={() => setOpen(false)}
+            >
               –
             </button>
           </div>
           {state === 'sent' ? (
             <p className="rd-talk__text" role="status">
-              <strong>Thanks — we got it.</strong> We read every message and will get back to you soon.
+              <strong>Thanks — we got it.</strong> We read every message and will get back to you
+              soon.
             </p>
           ) : (
             <>
               <p className="rd-talk__text">
-                Tell us what you’re working on — or how you’d like to collaborate. We work in the open with everyone
-                from grassroots groups to government agencies.
+                Tell us what you’re working on — or how you’d like to collaborate. We work in the
+                open with everyone from grassroots groups to government agencies.
               </p>
               <form className="rd-talk__form" onSubmit={onSubmit}>
-                <input className="rd-talk__input" name="name" placeholder="Name" aria-label="Name" required maxLength={200} autoComplete="name" />
-                <input className="rd-talk__input" name="email" type="email" placeholder="Email" aria-label="Email" required autoComplete="email" />
+                <input
+                  className="rd-talk__input"
+                  name="name"
+                  placeholder="Name"
+                  aria-label="Name"
+                  required
+                  maxLength={200}
+                  autoComplete="name"
+                />
+                <input
+                  className="rd-talk__input"
+                  name="email"
+                  type="email"
+                  placeholder="Email"
+                  aria-label="Email"
+                  required
+                  autoComplete="email"
+                />
                 <textarea
                   className="rd-talk__input rd-talk__area"
                   name="message"
@@ -115,7 +150,11 @@ export function LetsTalk() {
                     <input name="website" type="text" tabIndex={-1} autoComplete="off" />
                   </label>
                 </div>
-                <button className="sds-button sds-button--primary sds-button--sm rd-talk__send" type="submit" disabled={state === 'sending'}>
+                <button
+                  className="sds-button sds-button--primary sds-button--sm rd-talk__send"
+                  type="submit"
+                  disabled={state === 'sending'}
+                >
                   {state === 'sending' ? 'Sending…' : 'Send'}
                 </button>
                 {state === 'error' && (
@@ -128,7 +167,13 @@ export function LetsTalk() {
           )}
         </section>
       ) : (
-        <button type="button" ref={pillRef} className="sds-button sds-button--primary sds-button--md rd-talk__btn" aria-expanded="false" onClick={() => setOpen(true)}>
+        <button
+          type="button"
+          ref={pillRef}
+          className="sds-button sds-button--primary sds-button--md rd-talk__btn"
+          aria-expanded="false"
+          onClick={() => setOpen(true)}
+        >
           <span className="rd-talk__dot" />
           Let’s talk
         </button>

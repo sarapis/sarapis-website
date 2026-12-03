@@ -22,6 +22,9 @@ COPY . .
 # bundled sarapis.db. A placeholder secret is fine — the real one is injected at runtime.
 ARG NEXT_PUBLIC_SERVER_URL=https://sarapis.org
 ENV NEXT_PUBLIC_SERVER_URL=$NEXT_PUBLIC_SERVER_URL
+# Google Analytics 4 measurement ID (public). Empty = no analytics.
+ARG NEXT_PUBLIC_GA_ID=
+ENV NEXT_PUBLIC_GA_ID=$NEXT_PUBLIC_GA_ID
 ENV PAYLOAD_SECRET=build-time-placeholder
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV NODE_ENV=production

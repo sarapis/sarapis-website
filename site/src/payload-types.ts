@@ -532,7 +532,7 @@ export interface User {
   id: number;
   name?: string | null;
   /**
-   * May sign in to collab sites (comms-strat…) as this email. Set by a maintainer only; cleared when the email changes.
+   * May sign in to collab sites (comms-strat…) as this email. Set by a maintainer only; cleared when the email changes or someone else sets the password.
    */
   collabPass?: boolean | null;
   updatedAt: string;
@@ -1000,6 +1000,10 @@ export interface Project {
    * Parent project — organizes projects into a tree.
    */
   parent?: (number | null) | Project;
+  /**
+   * How this project relates to its parent, shown as a tag on the parent’s page (e.g. "Feature", "Integration", "Fork"). Only matters when a parent is set.
+   */
+  relationship?: string | null;
   summary?: string | null;
   /**
    * Person who leads this project. Shown in the profile header, the projects list cards, and the child rows. Leave blank to hide it.
@@ -1995,6 +1999,7 @@ export interface ProjectsSelect<T extends boolean = true> {
   logo?: T;
   screenshot?: T;
   parent?: T;
+  relationship?: T;
   summary?: T;
   projectLeader?: T;
   sarapisRole?: T;
@@ -2503,6 +2508,10 @@ export interface Homepage {
     secondaryCtaHref?: string | null;
   };
   /**
+   * The projects shown on the home page, in order (drag to reorder; six fill two rows of three). Empty shows every active project.
+   */
+  activeProjects?: (number | Project)[] | null;
+  /**
    * Numbered offerings. Each becomes an anchored section on /services.
    */
   services?:
@@ -2644,6 +2653,7 @@ export interface HomepageSelect<T extends boolean = true> {
         secondaryCtaLabel?: T;
         secondaryCtaHref?: T;
       };
+  activeProjects?: T;
   services?:
     | T
     | {
