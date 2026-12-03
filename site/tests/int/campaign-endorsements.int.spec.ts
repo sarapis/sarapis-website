@@ -96,7 +96,7 @@ describe('campaign-endorsements access', () => {
     }
   })
 
-  /* ospo.opensource.nyc asks every signer whether they may be shown publicly.
+  /* ospo.nyc asks every signer whether they may be shown publicly.
      A "no" must keep them counted but nameless; a "yes" (and older entries,
      which never answered) must be shown as before. */
   it('counts but does not name a signer who declined public display', async () => {
