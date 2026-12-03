@@ -14,7 +14,8 @@ import { Page, Post } from '@/payload-types'
 import { getServerSideURL } from '@/utilities/getURL'
 
 const generateTitle: GenerateTitle<Post | Page> = ({ doc }) => {
-  return doc?.title ? `${doc.title} | Sarapis` : 'Sarapis'
+  // The page adds " · Sarapis" itself (utilities/pageMeta.ts).
+  return doc?.title || 'Sarapis'
 }
 
 const generateURL: GenerateURL<Post | Page> = ({ doc }) => {

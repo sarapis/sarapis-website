@@ -7,14 +7,17 @@ import '../../home.css'
 import { SupportSignup } from '../../SupportSignup'
 import { HoverCard, Thumb } from '../../RdCards'
 import { BOARD_PHOTOS, mediaUrl } from '../../rd'
+import { ogCard, pageMeta } from '@/utilities/pageMeta'
 
 export const dynamic = 'force-dynamic'
 
-export const metadata: Metadata = {
-  title: 'About · Sarapis',
+export const metadata: Metadata = pageMeta({
+  title: 'About',
   description:
     'Sarapis is a New York-incorporated 501(c)(3) nonprofit, formed in 2010, helping nonprofits and the public sector adopt free, libre & open-source technology.',
-}
+  path: '/about',
+  image: ogCard('site', 'about'),
+})
 
 export default async function AboutPage() {
   const payload = await getPayload({ config: configPromise })

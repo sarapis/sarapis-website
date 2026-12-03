@@ -5,17 +5,38 @@ import { getPayload } from 'payload'
 import type { Where } from 'payload'
 import configPromise from '@payload-config'
 import type { Metadata } from 'next'
-import { Mono, Thumb, ProjectCard } from '../../../RdCards'
+import { Mono, Thumb } from '../../../RdCards'
 import { GitHubIcon } from '../../../RdIcons'
 import { CardImg } from '../../../CardImg'
 import { cardFor, loadProjectMeta, projectEventsWhere, type ProjectMeta } from '../../../rdData'
 import { cachedQuery } from '@/utilities/cachedQuery'
-import { EVENT_COLOR, childLabel, ago, mediaUrl, fmtDay, fmtFull, monogram, repoOrg, siteHref, siteLabel } from '../../../rd'
+import { ogCard, pageMeta } from '@/utilities/pageMeta'
+import {
+  EVENT_COLOR,
+  childLabel,
+  ago,
+  mediaUrl,
+  fmtDay,
+  fmtFull,
+  monogram,
+  repoOrg,
+  siteHref,
+  siteLabel,
+} from '../../../rd'
 
 export const dynamic = 'force-dynamic'
 
-const eventTagLabel: Record<string, string> = { commit: 'Commits', pr: 'PR', release: 'Release', repo: 'Repo' }
-const statusBadge: Record<string, string> = { active: 'active', reached: 'reached', declared: 'declared' }
+const eventTagLabel: Record<string, string> = {
+  commit: 'Commits',
+  pr: 'PR',
+  release: 'Release',
+  repo: 'Repo',
+}
+const statusBadge: Record<string, string> = {
+  active: 'active',
+  reached: 'reached',
+  declared: 'declared',
+}
 const REGION_NAME: Record<string, string> = { nyc: 'New York City', global: 'Global' }
 
 const PIN_PER = 3
@@ -23,15 +44,19 @@ const ACT_PER = 6
 const KNOW_PER = 6
 const REPO_PER = 8
 
-export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>
+}): Promise<Metadata> {
   const { id } = await params
   try {
     const payload = await getPayload({ config: configPromise })
     const p = (await payload.findByID({ collection: 'projects', id, depth: 0 })) as any
     // The Local API bypasses access control: an unpublished project's name and summary
     // must not reach the <title> of its 404.
-    if (p?.published !== true) return { title: 'Project · Sarapis' }
-    return { title: `${p.name || 'Project'} · Sarapis`, description: p.summary || undefined }
+    if (p?.published !== true) return { title: 'Project · Sarapis', robots: { index: false } }
+    return pageMeta({ title: p.name || 'Project', description: p.summary, path: `/projects/${id}`, image: ogCard('project', id) })
   } catch {
     return { title: 'Project · Sarapis' }
   }
@@ -67,16 +92,70 @@ export default async function ProjectPage({
     const pid = project.id
     const projWhere: Where = { project: { equals: pid } }
     // Events count for this project if assigned to it or, unassigned, from one of its repos.
-    const ownRepos = await payload.find({ collection: 'repos', where: { published: { equals: true }, ...projWhere }, limit: 1000, depth: 0, pagination: false })
-    const eventsWhere = projectEventsWhere(pid, (ownRepos.docs as any[]).map((r) => r.fullName))
+    const ownRepos = await payload.find({
+      collection: 'repos',
+      where: { published: { equals: true }, ...projWhere },
+      limit: 1000,
+      depth: 0,
+      pagination: false,
+    })
+    const eventsWhere = projectEventsWhere(
+      pid,
+      (ownRepos.docs as any[]).map((r) => r.fullName),
+    )
     const [children, pinKnow, pinEvents, pinTasks, actRes, knowRes, repoRes] = await Promise.all([
-      payload.find({ collection: 'projects', where: { published: { equals: true }, parent: { equals: pid } }, sort: 'name', limit: 50, depth: 1 }),
-      payload.find({ collection: 'knowledge-items', where: { published: { equals: true }, pinned: { equals: true }, ...projWhere }, sort: '-date', limit: 50, depth: 0 }),
-      payload.find({ collection: 'activity-events', where: { and: [eventsWhere, { pinned: { equals: true } }] }, sort: '-occurredAt', limit: 50, depth: 0 }),
-      payload.find({ collection: 'tasks', where: { publishToActivity: { equals: true }, pinned: { equals: true }, ...projWhere }, sort: '-updatedAt', limit: 50, depth: 0 }),
-      payload.find({ collection: 'activity-events', where: eventsWhere, sort: '-occurredAt', page: ap, limit: ACT_PER, depth: 0 }),
-      payload.find({ collection: 'knowledge-items', where: { published: { equals: true }, ...projWhere }, sort: '-date', page: kp, limit: KNOW_PER, depth: 0 }),
-      payload.find({ collection: 'repos', where: { published: { equals: true }, ...projWhere }, sort: '-lastPushedAt', page: rp, limit: REPO_PER, depth: 0 }),
+      payload.find({
+        collection: 'projects',
+        where: { published: { equals: true }, parent: { equals: pid } },
+        sort: 'name',
+        limit: 50,
+        depth: 1,
+      }),
+      payload.find({
+        collection: 'knowledge-items',
+        where: { published: { equals: true }, pinned: { equals: true }, ...projWhere },
+        sort: '-date',
+        limit: 50,
+        depth: 0,
+      }),
+      payload.find({
+        collection: 'activity-events',
+        where: { and: [eventsWhere, { pinned: { equals: true } }] },
+        sort: '-occurredAt',
+        limit: 50,
+        depth: 0,
+      }),
+      payload.find({
+        collection: 'tasks',
+        where: { publishToActivity: { equals: true }, pinned: { equals: true }, ...projWhere },
+        sort: '-updatedAt',
+        limit: 50,
+        depth: 0,
+      }),
+      payload.find({
+        collection: 'activity-events',
+        where: eventsWhere,
+        sort: '-occurredAt',
+        page: ap,
+        limit: ACT_PER,
+        depth: 0,
+      }),
+      payload.find({
+        collection: 'knowledge-items',
+        where: { published: { equals: true }, ...projWhere },
+        sort: '-date',
+        page: kp,
+        limit: KNOW_PER,
+        depth: 0,
+      }),
+      payload.find({
+        collection: 'repos',
+        where: { published: { equals: true }, ...projWhere },
+        sort: '-lastPushedAt',
+        page: rp,
+        limit: REPO_PER,
+        depth: 0,
+      }),
     ])
     const m = await loadProjectMeta(payload, [pid, ...(children.docs as any[]).map((k) => k.id)])
     const meta = { latest: [...m.latest], repos: [...m.repos], updated: [...m.updated] }
@@ -87,15 +166,40 @@ export default async function ProjectPage({
   const pid = project.id
   const region = project.region === 'global' ? 'global' : 'nyc'
   const kids = children.docs as any[]
-  const meta: ProjectMeta = { latest: new Map(data.meta.latest), repos: new Map(data.meta.repos), updated: new Map(data.meta.updated) }
+  const meta: ProjectMeta = {
+    latest: new Map(data.meta.latest),
+    repos: new Map(data.meta.repos),
+    updated: new Map(data.meta.updated),
+  }
 
   // ---- unified pinned deck ----
-  type Pin = { key: string; tag: string; title: string; meta: string; href: string; external?: boolean }
+  type Pin = {
+    key: string
+    tag: string
+    title: string
+    meta: string
+    href: string
+    external?: boolean
+  }
   const pins: Pin[] = []
   for (const k of pinKnow.docs as any[])
-    pins.push({ key: `k${k.id}`, tag: k.kind === 'link' ? 'Link' : `.${k.fileType || 'doc'}`, title: k.title, meta: fmtFull(k.date), href: k.kind === 'link' ? k.url || '#' : `/knowledge/${k.id}`, external: k.kind === 'link' })
+    pins.push({
+      key: `k${k.id}`,
+      tag: k.kind === 'link' ? 'Link' : `.${k.fileType || 'doc'}`,
+      title: k.title,
+      meta: fmtFull(k.date),
+      href: k.kind === 'link' ? k.url || '#' : `/knowledge/${k.id}`,
+      external: k.kind === 'link',
+    })
   for (const e of pinEvents.docs as any[])
-    pins.push({ key: `e${e.id}`, tag: eventTagLabel[e.kind] || 'Event', title: e.title, meta: [e.repoFullName, fmtFull(e.occurredAt)].filter(Boolean).join(' · '), href: e.url || '#', external: !!e.url })
+    pins.push({
+      key: `e${e.id}`,
+      tag: eventTagLabel[e.kind] || 'Event',
+      title: e.title,
+      meta: [e.repoFullName, fmtFull(e.occurredAt)].filter(Boolean).join(' · '),
+      href: e.url || '#',
+      external: !!e.url,
+    })
   for (const t of pinTasks.docs as any[])
     pins.push({ key: `t${t.id}`, tag: 'Task', title: t.title, meta: t.status, href: '#' })
   const pinTotal = pins.length
@@ -106,6 +210,11 @@ export default async function ProjectPage({
   const acts = actRes.docs as any[]
   const knows = knowRes.docs as any[]
   const repos = repoRes.docs as any[]
+  // Knowledge in the Links column, grouped by type: documents (uploaded artifacts) first, then links.
+  const knowGroups = [
+    { label: 'Documents', items: knows.filter((k) => k.kind !== 'link') },
+    { label: 'Links', items: knows.filter((k) => k.kind === 'link') },
+  ].filter((g) => g.items.length)
 
   const hrefWith = (changes: Record<string, number | null>) => {
     const u = new URLSearchParams()
@@ -116,7 +225,19 @@ export default async function ProjectPage({
   }
 
   // A plain function, not a component: a component defined inside render is a new type every render.
-  const pager = ({ label, total, per, cur, param }: { label: string; total: number; per: number; cur: number; param: string }) => {
+  const pager = ({
+    label,
+    total,
+    per,
+    cur,
+    param,
+  }: {
+    label: string
+    total: number
+    per: number
+    cur: number
+    param: string
+  }) => {
     if (total <= per) return null
     const pages = Math.max(1, Math.ceil(total / per))
     const c = Math.min(cur, pages)
@@ -124,11 +245,29 @@ export default async function ProjectPage({
     const end = Math.min(c * per, total)
     return (
       <div className="sds-pager">
-        <span className="sds-pager__info">Showing {start}–{end} of {total} {label}</span>
+        <span className="sds-pager__info">
+          Showing {start}–{end} of {total} {label}
+        </span>
         <div className="sds-pager__btns">
-          <Link className="sds-pager__b" aria-disabled={c <= 1 || undefined} href={hrefWith({ [param]: c - 1 } as any)} scroll={false}>Prev</Link>
-          <span className="sds-pager__page">{c} / {pages}</span>
-          <Link className="sds-pager__b" aria-disabled={c >= pages || undefined} href={hrefWith({ [param]: c + 1 } as any)} scroll={false}>Next</Link>
+          <Link
+            className="sds-pager__b"
+            aria-disabled={c <= 1 || undefined}
+            href={hrefWith({ [param]: c - 1 } as any)}
+            scroll={false}
+          >
+            Prev
+          </Link>
+          <span className="sds-pager__page">
+            {c} / {pages}
+          </span>
+          <Link
+            className="sds-pager__b"
+            aria-disabled={c >= pages || undefined}
+            href={hrefWith({ [param]: c + 1 } as any)}
+            scroll={false}
+          >
+            Next
+          </Link>
         </div>
       </div>
     )
@@ -136,9 +275,19 @@ export default async function ProjectPage({
 
   const self = cardFor(project, kids, meta)
   // An unpublished parent is not shown: its name would leak, and its link would 404.
-  const parent = project.parent && typeof project.parent === 'object' && project.parent.published === true ? project.parent : null
-  const lastEvent = meta.latest.get(pid) || [...kids.map((k) => meta.latest.get(k.id))].filter(Boolean).sort((a: any, b: any) => String(b.occurredAt).localeCompare(String(a.occurredAt)))[0]
-  const org = repoOrg([...(meta.repos.get(pid) || []), ...kids.flatMap((k) => meta.repos.get(k.id) || [])][0]?.fullName)
+  const parent =
+    project.parent && typeof project.parent === 'object' && project.parent.published === true
+      ? project.parent
+      : null
+  const lastEvent =
+    meta.latest.get(pid) ||
+    [...kids.map((k) => meta.latest.get(k.id))]
+      .filter(Boolean)
+      .sort((a: any, b: any) => String(b.occurredAt).localeCompare(String(a.occurredAt)))[0]
+  const org = repoOrg(
+    [...(meta.repos.get(pid) || []), ...kids.flatMap((k) => meta.repos.get(k.id) || [])][0]
+      ?.fullName,
+  )
   // the image box shows an uploaded screenshot of the software; the tile shows the project's logo
   const shot = mediaUrl(project.screenshot)
   const focus = project.focusArea ? String(project.focusArea).replace(/-/g, ' ') : null
@@ -193,7 +342,9 @@ export default async function ProjectPage({
                   <div>
                     <div className="rd-label">Part of</div>
                     <div className="rd-facts-row__v">
-                      <Link href={`/projects/${parent.id}`} className="rd-plainlink">{parent.name}</Link>
+                      <Link href={`/projects/${parent.id}`} className="rd-plainlink">
+                        {parent.name}
+                      </Link>
                     </div>
                   </div>
                 )}
@@ -202,17 +353,34 @@ export default async function ProjectPage({
 
             <div className="rd-actions">
               {project.site && (
-                <a className="sds-button sds-button--primary sds-button--md" href={siteHref(project.site)} target="_blank" rel="noopener noreferrer">
+                <a
+                  className="sds-button sds-button--primary sds-button--md"
+                  href={siteHref(project.site)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
                   {siteLabel(project.site)} ↗
                 </a>
               )}
               {org && (
-                <a className="rd-ib rd-ib--lg" href={`https://github.com/${org}`} target="_blank" rel="noopener noreferrer" title="GitHub organisation" aria-label="GitHub organisation">
+                <a
+                  className="rd-ib rd-ib--lg"
+                  href={`https://github.com/${org}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="GitHub organisation"
+                  aria-label="GitHub organisation"
+                >
                   <GitHubIcon size={18} />
                 </a>
               )}
               {knowRes.totalDocs > 0 && (
-                <a className="rd-ib rd-ib--lg rd-ib--q" href="#knowledge" title="Documentation" aria-label="Documentation">
+                <a
+                  className="rd-ib rd-ib--lg rd-ib--q"
+                  href="#knowledge"
+                  title="Documentation"
+                  aria-label="Documentation"
+                >
                   ?
                 </a>
               )}
@@ -235,19 +403,26 @@ export default async function ProjectPage({
         </div>
       </section>
 
-      {/* Children: subprojects / features / integrations, per the parent's setting */}
+      {/* Related projects: this project's children, one compact row. Each carries a tag saying how it
+          relates (its own "relationship" field; empty = what this project calls its children). */}
       {kids.length > 0 && (
-        <section id="inside" className="sds-container rd-sec">
+        <section id="related" className="sds-container rd-sec rd-sec--tight">
           <div className="rd-head">
-            <h2 className="rd-h2">{childLabel(project).title}</h2>
-            <span className="rd-meta">
-              {kids.length} {kids.length === 1 ? childLabel(project).one : childLabel(project).many}
-            </span>
+            <h2 className="rd-h2">Related projects</h2>
+            <span className="rd-meta">{kids.length}</span>
           </div>
-          <div className="rd-appgrid">
-            {kids.map((c) => (
-              <ProjectCard key={c.id} p={cardFor(c, [], meta, { variant: 'app' })} />
-            ))}
+          <div className="rd-related">
+            {kids.map((c) => {
+              const tag = c.relationship || childLabel(project).one
+              return (
+                <Link key={c.id} className="rd-glass rd-lift rd-relchip" href={`/projects/${c.id}`}>
+                  <span className="rd-relchip__name">{c.name}</span>
+                  <span className="sds-tag rd-relchip__tag">
+                    {tag.charAt(0).toUpperCase() + tag.slice(1)}
+                  </span>
+                </Link>
+              )
+            })}
           </div>
         </section>
       )}
@@ -261,7 +436,12 @@ export default async function ProjectPage({
           </div>
           <div className="rd-pins">
             {pinSlice.map((p) => (
-              <a key={p.key} className="rd-glass rd-lift rd-rise rd-pin" href={p.href} {...(p.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
+              <a
+                key={p.key}
+                className="rd-glass rd-lift rd-rise rd-pin"
+                href={p.href}
+                {...(p.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+              >
                 <span className="sds-tag">{p.tag}</span>
                 <span className="rd-pin__title">{p.title}</span>
                 <span className="rd-pin__meta">{p.meta}</span>
@@ -270,11 +450,30 @@ export default async function ProjectPage({
           </div>
           {pinTotal > PIN_PER && (
             <div className="sds-pager sds-pager--float">
-              <span className="sds-pager__info">Showing {(pinCur - 1) * PIN_PER + 1}–{Math.min(pinCur * PIN_PER, pinTotal)} of {pinTotal}</span>
+              <span className="sds-pager__info">
+                Showing {(pinCur - 1) * PIN_PER + 1}–{Math.min(pinCur * PIN_PER, pinTotal)} of{' '}
+                {pinTotal}
+              </span>
               <div className="sds-pager__btns">
-                <Link className="sds-pager__b" aria-disabled={pinCur <= 1 || undefined} href={hrefWith({ pin: pinCur - 1 })} scroll={false}>Prev</Link>
-                <span className="sds-pager__page">{pinCur} / {pinPages}</span>
-                <Link className="sds-pager__b" aria-disabled={pinCur >= pinPages || undefined} href={hrefWith({ pin: pinCur + 1 })} scroll={false}>Next</Link>
+                <Link
+                  className="sds-pager__b"
+                  aria-disabled={pinCur <= 1 || undefined}
+                  href={hrefWith({ pin: pinCur - 1 })}
+                  scroll={false}
+                >
+                  Prev
+                </Link>
+                <span className="sds-pager__page">
+                  {pinCur} / {pinPages}
+                </span>
+                <Link
+                  className="sds-pager__b"
+                  aria-disabled={pinCur >= pinPages || undefined}
+                  href={hrefWith({ pin: pinCur + 1 })}
+                  scroll={false}
+                >
+                  Next
+                </Link>
               </div>
             </div>
           )}
@@ -292,7 +491,7 @@ export default async function ProjectPage({
             </span>
           )}
         </div>
-        <div className="rd-stackcol">
+        <div className="rd-opencols">
           <div className="rd-glass rd-rise rd-act">
             <div className="rd-act__hd">Activity</div>
             {acts.length ? (
@@ -304,7 +503,10 @@ export default async function ProjectPage({
                   {...(e.url ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
                 >
                   <span className="rd-act__date">{fmtDay(e.occurredAt)}</span>
-                  <span className="rd-act__dot" style={{ background: EVENT_COLOR[e.kind] || EVENT_COLOR.commit }} />
+                  <span
+                    className="rd-act__dot"
+                    style={{ background: EVENT_COLOR[e.kind] || EVENT_COLOR.commit }}
+                  />
                   <span className="rd-act__txt">
                     {e.summary || e.title}
                     {e.note && <span className="rd-act__note">{e.note}</span>}
@@ -315,48 +517,83 @@ export default async function ProjectPage({
             ) : (
               <div className="rd-act__empty">No activity synced for this project yet.</div>
             )}
-            {pager({ label: 'events', total: actRes.totalDocs, per: ACT_PER, cur: ap, param: 'ap' })}
+            {pager({
+              label: 'events',
+              total: actRes.totalDocs,
+              per: ACT_PER,
+              cur: ap,
+              param: 'ap',
+            })}
           </div>
 
-          <div className="rd-twocol">
-            <div className="rd-glass rd-rise rd-act">
-              <div className="rd-act__hd">Knowledge</div>
-              {knows.length ? (
-                knows.map((k) => (
+          {/* Links: repositories and knowledge items, grouped by type */}
+          <div className="rd-glass rd-rise rd-act">
+            <div className="rd-act__hd">Links</div>
+            {repos.length + knows.length === 0 && (
+              <div className="rd-act__empty">No repositories or documents linked yet.</div>
+            )}
+
+            {repos.length > 0 && (
+              <div className="rd-linkgrp">
+                <div className="rd-linkgrp__hd">Repositories · {repoRes.totalDocs}</div>
+                {repos.map((r) => (
+                  <a
+                    key={r.id}
+                    className="rd-repo"
+                    href={r.url || `https://github.com/${r.fullName}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <span className="rd-repo__name">
+                      <GitHubIcon size={14} />
+                      <span>{r.fullName}</span>
+                    </span>
+                    <span className="rd-repo__push">
+                      {r.lastPushedAt ? fmtFull(r.lastPushedAt) : ''}
+                    </span>
+                  </a>
+                ))}
+                {pager({
+                  label: 'repos',
+                  total: repoRes.totalDocs,
+                  per: REPO_PER,
+                  cur: rp,
+                  param: 'rp',
+                })}
+              </div>
+            )}
+
+            {knowGroups.map((g) => (
+              <div key={g.label} className="rd-linkgrp">
+                <div className="rd-linkgrp__hd">{g.label}</div>
+                {g.items.map((k) => (
                   <a
                     key={k.id}
                     className="rd-know"
                     href={k.kind === 'link' ? k.url || '#' : `/knowledge/${k.id}`}
                     {...(k.kind === 'link' ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
                   >
-                    <span className="rd-know__type">{k.kind === 'link' ? 'LINK' : k.fileType ? String(k.fileType).toUpperCase() : 'DOC'}</span>
+                    <span className="rd-know__type">
+                      {k.kind === 'link'
+                        ? 'LINK'
+                        : k.fileType
+                          ? String(k.fileType).toUpperCase()
+                          : 'DOC'}
+                    </span>
                     <span className="rd-know__title">{k.title}</span>
                     <span className="rd-know__date">{fmtFull(k.date)}</span>
                   </a>
-                ))
-              ) : (
-                <div className="rd-act__empty">No knowledge items yet.</div>
-              )}
-              {pager({ label: 'items', total: knowRes.totalDocs, per: KNOW_PER, cur: kp, param: 'kp' })}
-            </div>
-
-            <div className="rd-glass rd-rise rd-act">
-              <div className="rd-act__hd">Repositories</div>
-              {repos.length ? (
-                repos.map((r) => (
-                  <a key={r.id} className="rd-repo" href={r.url || `https://github.com/${r.fullName}`} target="_blank" rel="noopener noreferrer">
-                    <span className="rd-repo__name">
-                      <GitHubIcon size={14} />
-                      <span>{r.fullName}</span>
-                    </span>
-                    <span className="rd-repo__push">{r.lastPushedAt ? fmtFull(r.lastPushedAt) : ''}</span>
-                  </a>
-                ))
-              ) : (
-                <div className="rd-act__empty">No repositories linked yet.</div>
-              )}
-              {pager({ label: 'repos', total: repoRes.totalDocs, per: REPO_PER, cur: rp, param: 'rp' })}
-            </div>
+                ))}
+              </div>
+            ))}
+            {knows.length > 0 &&
+              pager({
+                label: 'documents and links',
+                total: knowRes.totalDocs,
+                per: KNOW_PER,
+                cur: kp,
+                param: 'kp',
+              })}
           </div>
         </div>
       </section>

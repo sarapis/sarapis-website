@@ -8,6 +8,7 @@ import { marked } from 'marked'
 import sanitizeHtml from 'sanitize-html'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
+import { ogCard, pageMeta } from '@/utilities/pageMeta'
 
 // Artifacts are admin-authored today, but sanitize anyway — a leaked or weak
 // admin credential must not become stored XSS on the public site. Allows the
@@ -28,7 +29,9 @@ export const dynamic = 'force-dynamic'
 const mediaDir = () => process.env.MEDIA_DIR || path.resolve(process.cwd(), 'public/media')
 
 const fmtDate = (d?: string | null) =>
-  d ? new Date(d).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : null
+  d
+    ? new Date(d).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })
+    : null
 
 async function getItem(id: string): Promise<any | null> {
   const payload = await getPayload({ config: configPromise })
@@ -48,7 +51,13 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { id } = await params
   const item = await getItem(id)
-  return { title: item ? `${item.title} · Sarapis` : 'Knowledge · Sarapis' }
+  if (!item) return { title: 'Knowledge · Sarapis', robots: { index: false } }
+  return pageMeta({
+    title: item.title,
+    description: item.summary,
+    path: `/knowledge/${id}`,
+    image: ogCard('knowledge', id),
+  })
 }
 
 export default async function KnowledgeItemPage({ params }: { params: Promise<{ id: string }> }) {
@@ -100,6 +109,11 @@ export default async function KnowledgeItemPage({ params }: { params: Promise<{ 
   }
 
   const projectName = item.project && typeof item.project === 'object' ? item.project.name : null
+  // Only link a published project (an unpublished one is a 404).
+  const projectId =
+    item.project && typeof item.project === 'object' && item.project.published === true
+      ? item.project.id
+      : null
   const date = fmtDate(item.date)
 
   return (
@@ -109,17 +123,26 @@ export default async function KnowledgeItemPage({ params }: { params: Promise<{ 
         <p className="inline-flex items-center gap-[0.55rem] font-meta text-[0.72rem] font-bold uppercase tracking-[0.16em] text-primary mb-5 before:content-[''] before:inline-block before:w-[18px] before:h-[3px] before:bg-gold">
           Knowledge{fileType ? ` · .${fileType}` : ''}
         </p>
-        <h1 className="font-serif text-3xl md:text-5xl font-medium leading-[1.1] mb-6">{item.title}</h1>
+        <h1 className="font-serif text-3xl md:text-5xl font-medium leading-[1.1] mb-6">
+          {item.title}
+        </h1>
 
         {item.summary && (
-          <p className="text-lg text-muted-foreground leading-relaxed mb-6 max-w-2xl">{item.summary}</p>
+          <p className="text-lg text-muted-foreground leading-relaxed mb-6 max-w-2xl">
+            {item.summary}
+          </p>
         )}
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-meta text-[0.72rem] uppercase tracking-[0.08em] text-muted-foreground border-t border-b border-border py-3">
           {date && <span>{date}</span>}
           {projectName && <span>{projectName}</span>}
           {rawHref && (
-            <a href={rawHref} target="_blank" rel="noopener noreferrer" className="hover:text-primary">
+            <a
+              href={rawHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-primary"
+            >
               View source file ↗
             </a>
           )}
@@ -135,9 +158,16 @@ export default async function KnowledgeItemPage({ params }: { params: Promise<{ 
           />
         ) : (
           <p className="text-muted-foreground">
-            {renderError ? 'This artifact could not be rendered. ' : 'No preview available for this file. '}
+            {renderError
+              ? 'This artifact could not be rendered. '
+              : 'No preview available for this file. '}
             {rawHref && (
-              <a href={rawHref} target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-2">
+              <a
+                href={rawHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-primary underline underline-offset-2"
+              >
                 Download the source file
               </a>
             )}
@@ -146,8 +176,12 @@ export default async function KnowledgeItemPage({ params }: { params: Promise<{ 
       </div>
 
       <div className="mx-auto max-w-3xl mt-16 pt-8 border-t border-border">
-        <Link href="/activity" className="font-meta text-[0.72rem] font-bold uppercase tracking-[0.11em] text-primary hover:opacity-80">
-          ← Back to Activity
+        {/* The Activity page is gone (it redirects home): go back to the item's project, else to Posts. */}
+        <Link
+          href={projectId ? `/projects/${projectId}` : '/posts?type=knowledge'}
+          className="inline-block py-3 font-meta text-[0.72rem] font-bold uppercase tracking-[0.11em] text-primary hover:opacity-80"
+        >
+          ← {projectId ? `Back to ${projectName}` : 'All knowledge'}
         </Link>
       </div>
     </article>

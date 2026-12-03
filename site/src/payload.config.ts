@@ -105,7 +105,9 @@ export default buildConfig({
     // the Next-standalone bundle (no drizzle-kit) and can hang the container on a
     // destructive-diff prompt. Prod schema changes go through committed migrations
     // (see src/migrations + site/DEPLOY.md "Schema changes").
-    push: process.env.NODE_ENV !== 'production',
+    // PAYLOAD_DB_PUSH=0 turns it off in dev too: for a local copy of the production DB,
+    // whose hand-migrated schema push can't reconcile ("index … already exists").
+    push: process.env.NODE_ENV !== 'production' && process.env.PAYLOAD_DB_PUSH !== '0',
     migrationDir: path.resolve(dirname, 'migrations'),
   }),
   collections: [Sites, Pages, Posts, Events, NewsItems, Media, Categories, Tags, Users, Projects, Repos, ActivityEvents, KnowledgeItems, Tasks, ContactSubmissions, EmailSignups, CampaignSignups, CampaignEndorsements].map(

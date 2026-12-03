@@ -9,13 +9,17 @@ import { caseStudySlug } from '../../RdCards'
 import { CaseStudyRow } from '../../CaseStudyRow'
 import { WikiNav, type WikiItem } from '../../WikiNav'
 import { mediaUrl } from '../../rd'
+import { ogCard, pageMeta } from '@/utilities/pageMeta'
 
 export const dynamic = 'force-dynamic'
 
-export const metadata: Metadata = {
-  title: 'Services · Sarapis',
-  description: 'How Sarapis works with nonprofits and the public sector — solution delivery, project facilitation, and open-source software development.',
-}
+export const metadata: Metadata = pageMeta({
+  title: 'Services',
+  description:
+    'How Sarapis works with nonprofits and the public sector — solution delivery, project facilitation, and open-source software development.',
+  path: '/services',
+  image: ogCard('site', 'services'),
+})
 
 const slugify = (s: string) =>
   String(s || '').toLowerCase().trim().replace(/[^\w]+/g, '-').replace(/^-+|-+$/g, '')

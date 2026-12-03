@@ -35,7 +35,7 @@ HOMEPAGE = {
     "hero": {
         "eyebrow": "Building since 2010",
         "title": "Open Source Good",
-        "lead": "Sarapis advances the movement for open source abundance by building practical solutions for people doing good in New York City and beyond.",
+        "lead": "Open source offers abundance. We use its methods, technologies, culture and more to deliver solutions to people in New York City and beyond.",
         "primaryCtaLabel": "Let’s talk", "primaryCtaHref": "#contact",
         "secondaryCtaLabel": "About Us", "secondaryCtaHref": "/about",
     },

@@ -107,19 +107,46 @@ artifacts** from `NEXT_PUBLIC_SERVER_URL`, so they are only correct if the image
 `--build-arg NEXT_PUBLIC_SERVER_URL=https://sarapis.org`:
 
 ```bash
-curl -s https://sarapis.org/robots.txt        # Host: + Sitemap: must say sarapis.org, NOT next.sarapis.org
+curl -s https://sarapis.org/robots.txt        # Sitemap: must say sarapis.org, NOT next.sarapis.org
 curl -s https://sarapis.org/sitemap.xml       # <loc> entries must be sarapis.org
+curl -s https://sarapis.org/ | grep -o '<link rel="canonical"[^>]*>\|<meta property="og:image"[^>]*>'
+                                              # canonical + share card on https://sarapis.org
+```
+
+The same build argument sets every **canonical URL and share card** (`utilities/pageMeta.ts`; the cards are
+drawn by `/next/og/<kind>/<key>`). Test a few pages in a share debugger (LinkedIn Post Inspector, Facebook
+Sharing Debugger) after launch; they also refresh the cards those sites have cached.
+
+**Google Analytics** is built in, off unless the image is built with `--build-arg NEXT_PUBLIC_GA_ID=G-…`
+(`src/app/(frontend)/Analytics.tsx`). It skips visitors who send Global Privacy Control or Do Not Track.
+Pass the same ID on every build from then on, or analytics silently stops.
+
+**Old WordPress URLs** keep working: posts through the CMS `redirects` collection (→ `/posts/<slug>`), imported
+pages at `/<slug>`, and everything else (child pages, tags, categories, authors, feeds, the old donation
+product) through the permanent redirects in `redirects.ts`. All 129 URLs in the WordPress sitemap resolved
+to a 200 on 2026-12-02. Re-check against the live WordPress sitemap just before the DNS switch:
+
+```bash
+for s in $(curl -sL https://sarapis.org/sitemap_index.xml | grep -o '<loc>[^<]*' | sed 's/<loc>//'); do
+  curl -sL "$s" | grep -o '<loc>[^<]*' | sed 's|<loc>https://sarapis.org||'; done > wp-paths.txt
+while read p; do curl -s -L -o /dev/null -w "%{http_code} $p\n" "https://next.sarapis.org$p"; done < wp-paths.txt | grep -v '^200'
 ```
 
 **Keep `next.sarapis.org` noindexed after launch.** Once both hosts serve identical content they compete as
-duplicates, and the staging hostname must not outrank or cannibalise the real one. Two acceptable choices —
-leave its `noindex` in place (simplest), or point the whole vhost at a `301 https://sarapis.org$request_uri`.
+duplicates, and the staging hostname must not outrank or cannibalise the real one. Leave its `noindex` in
+place, and, if you like, `301 https://sarapis.org$request_uri` its **pages only**. ⚠ Never redirect the whole
+vhost: wegov.nyc and databook.nyc read `next.sarapis.org/api/…` and hot-link `/api/media/file/…`, and the
+campaign sites' forms POST to it from the browser (a redirected POST loses its body or fails CORS). Keep
+`/api/`, `/next/` and `/admin` served as they are until every consumer is moved to sarapis.org.
 Do **not** simply remove the noindex and leave it serving.
 
 **Google Search Console:**
 - Any *temporary removal* placed on `https://next.sarapis.org/` is scoped to that hostname and lasts ~6
   months. It does **not** touch `sarapis.org`, so it never suppresses the launch — nothing to undo.
-- After cutover, add/verify the `sarapis.org` property and submit `https://sarapis.org/sitemap.xml`.
+- Verify ownership with a **Domain property** for `sarapis.org` (a DNS TXT record in Cloudflare). It covers
+  every subdomain and both protocols, survives the cutover, and needs no code. Do it before launch, so the
+  old site's history is already there to compare against.
+- After cutover, submit `https://sarapis.org/sitemap.xml`, and link the GA4 property to Search Console.
 - Existing `next.sarapis.org` results disappear as Google re-crawls and sees the noindex; that is the
   permanent mechanism, the removal request is just the fast hide.
 

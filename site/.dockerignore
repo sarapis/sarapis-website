@@ -20,3 +20,5 @@ deploy/*.tar.gz
 *.db-wal
 *.db-shm
 *.bak-*
+# Local copies of production data (DB/media backups) used for development
+.local-data

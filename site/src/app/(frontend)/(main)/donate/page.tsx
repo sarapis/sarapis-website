@@ -3,14 +3,17 @@ import Link from 'next/link'
 import type { Metadata } from 'next'
 import '../../home.css'
 import { DonateWidget } from './DonateWidget'
+import { ogCard, pageMeta } from '@/utilities/pageMeta'
 
 export const dynamic = 'force-dynamic'
 
-export const metadata: Metadata = {
-  title: 'Donate · Sarapis',
+export const metadata: Metadata = pageMeta({
+  title: 'Donate',
   description:
     'Support Sarapis — a 501(c)(3) nonprofit building free, libre & open-source solutions for nonprofits and the public sector. Contributions are tax-deductible.',
-}
+  path: '/donate',
+  image: ogCard('site', 'donate'),
+})
 
 export default async function DonatePage() {
   const publishableKey = process.env.STRIPE_PUBLISHABLE_KEY || ''

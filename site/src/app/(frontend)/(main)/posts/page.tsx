@@ -6,14 +6,17 @@ import type { Where } from 'payload'
 import configPromise from '@payload-config'
 import type { Metadata } from 'next'
 import '../../home.css'
+import { ogCard, pageMeta } from '@/utilities/pageMeta'
 
 export const dynamic = 'force-dynamic'
 
-export const metadata: Metadata = {
-  title: 'Posts · Sarapis',
+export const metadata: Metadata = pageMeta({
+  title: 'Posts',
   description:
     'Everything we publish, in one place — perspectives, project news, knowledge items, and a live feed of our open-source work.',
-}
+  path: '/posts',
+  image: ogCard('site', 'posts'),
+})
 
 const PER = 20
 

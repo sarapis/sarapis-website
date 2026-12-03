@@ -30,7 +30,7 @@ export const Homepage: GlobalConfig = {
           name: 'lead',
           type: 'textarea',
           defaultValue:
-            'Sarapis advances the movement for open source abundance by building practical solutions for people doing good in New York City and beyond.',
+            'Open source offers abundance. We use its methods, technologies, culture and more to deliver solutions to people in New York City and beyond.',
         },
         { name: 'primaryCtaLabel', type: 'text', defaultValue: 'Let’s talk' },
         { name: 'primaryCtaHref', type: 'text', defaultValue: '#contact' },
@@ -39,16 +39,45 @@ export const Homepage: GlobalConfig = {
       ],
     },
     {
+      // The home page's "Active projects" section shows exactly these, in this order
+      // (drag to reorder). Empty = every active project, as before. Everything else is
+      // on /projects ("All projects") and behind the region filters.
+      name: 'activeProjects',
+      label: 'Active projects (home page)',
+      type: 'relationship',
+      relationTo: 'projects',
+      hasMany: true,
+      maxRows: 6,
+      admin: {
+        description:
+          'The projects shown on the home page, in order (drag to reorder; six fill two rows of three). Empty shows every active project.',
+      },
+    },
+    {
       type: 'array',
       name: 'services',
       label: 'Services',
       admin: { description: 'Numbered offerings. Each becomes an anchored section on /services.' },
       fields: [
         { name: 'number', type: 'text', admin: { width: '20%' } },
-        { name: 'slug', type: 'text', admin: { width: '30%', description: 'URL anchor on /services (e.g. solution-delivery).' } },
+        {
+          name: 'slug',
+          type: 'text',
+          admin: { width: '30%', description: 'URL anchor on /services (e.g. solution-delivery).' },
+        },
         { name: 'title', type: 'text', required: true },
-        { name: 'blurb', type: 'textarea', admin: { description: 'Short line shown in the home Services catalog.' } },
-        { name: 'description', type: 'textarea', admin: { description: 'Fuller explanation shown in this service’s section on /services.' } },
+        {
+          name: 'blurb',
+          type: 'textarea',
+          admin: { description: 'Short line shown in the home Services catalog.' },
+        },
+        {
+          name: 'description',
+          type: 'textarea',
+          admin: {
+            description: 'Fuller explanation shown in this service’s section on /services.',
+          },
+        },
         { name: 'href', type: 'text', admin: { hidden: true } },
       ],
     },
@@ -56,11 +85,22 @@ export const Homepage: GlobalConfig = {
       type: 'array',
       name: 'caseStudies',
       label: 'Case Studies',
-      admin: { description: 'Example work. Set “service” to group a case study under a service on /services.' },
+      admin: {
+        description:
+          'Example work. Set “service” to group a case study under a service on /services.',
+      },
       fields: [
         { name: 'type', type: 'text', admin: { width: '33%' } },
         { name: 'source', type: 'text', admin: { width: '33%' } },
-        { name: 'service', type: 'text', admin: { width: '33%', description: 'Slug of the related service (e.g. solution-delivery) — groups it on /services.' } },
+        {
+          name: 'service',
+          type: 'text',
+          admin: {
+            width: '33%',
+            description:
+              'Slug of the related service (e.g. solution-delivery) — groups it on /services.',
+          },
+        },
         { name: 'title', type: 'text', required: true },
         { name: 'href', type: 'text', defaultValue: '#' },
       ],
@@ -72,7 +112,14 @@ export const Homepage: GlobalConfig = {
       admin: { description: 'Shown on /about. Order here is display order.' },
       fields: [
         { name: 'name', type: 'text', required: true, admin: { width: '50%' } },
-        { name: 'role', type: 'text', admin: { width: '50%', description: 'e.g. Principal, Director. Leave blank for plain members.' } },
+        {
+          name: 'role',
+          type: 'text',
+          admin: {
+            width: '50%',
+            description: 'e.g. Principal, Director. Leave blank for plain members.',
+          },
+        },
         { name: 'bio', type: 'textarea' },
         { name: 'link', type: 'text', admin: { description: 'Optional personal/work URL.' } },
         {

@@ -27,6 +27,9 @@ const WANT_WIDTH = 600
  */
 const PLACEHOLDER_ICONS = new Set([
   '2b8ad2d33455a8f736fc3a8ebf8f0bdea8848ad4c0db48a2833bd0f9cd775932', // Vercel's default favicon (black triangle)
+  // Our own compass (public/sarapis-mark.png). Project sites built on the Sarapis design system
+  // (govoss.cat) show it in their header; on their card it would read as Sarapis's logo.
+  '5ab7c2ec07ccfe07b9ff8cfbf78d30490844c520e25cdf33c04af618881ea927',
 ])
 type Entry = { at: number; hit: boolean; body?: ArrayBuffer; type?: string }
 const cache = new Map<string, Entry>()
