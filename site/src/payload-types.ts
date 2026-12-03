@@ -1049,7 +1049,14 @@ export interface Repo {
   lastPushedAt?: string | null;
   project?: (number | null) | Project;
   focusArea?: ('open-government' | 'human-services' | 'emergency-management' | 'collaborative-economy') | null;
+  /**
+   * Show a link to this repo on its project page (public repos only).
+   */
   published?: boolean | null;
+  /**
+   * Keep this repo's activity off the site: the sync never auto-publishes its new events. Unpublish its existing events separately.
+   */
+  hideActivity?: boolean | null;
   pinned?: boolean | null;
   updatedAt: string;
   createdAt: string;
@@ -2023,6 +2030,7 @@ export interface ReposSelect<T extends boolean = true> {
   project?: T;
   focusArea?: T;
   published?: T;
+  hideActivity?: T;
   pinned?: T;
   updatedAt?: T;
   createdAt?: T;

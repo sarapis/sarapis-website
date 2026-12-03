@@ -45,7 +45,22 @@ export const Repos: CollectionConfig = {
         { label: 'Collaborative Economy', value: 'collaborative-economy' },
       ],
     },
-    { name: 'published', type: 'checkbox', defaultValue: false, admin: { position: 'sidebar' } },
+    {
+      name: 'published',
+      type: 'checkbox',
+      defaultValue: false,
+      admin: { position: 'sidebar', description: 'Show a link to this repo on its project page (public repos only).' },
+    },
+    {
+      name: 'hideActivity',
+      type: 'checkbox',
+      defaultValue: false,
+      admin: {
+        position: 'sidebar',
+        description:
+          "Keep this repo's activity off the site: the sync never auto-publishes its new events. Unpublish its existing events separately.",
+      },
+    },
     { name: 'pinned', type: 'checkbox', defaultValue: false, admin: { position: 'sidebar' } },
   ],
 }

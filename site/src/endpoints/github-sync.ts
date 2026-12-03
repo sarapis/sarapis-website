@@ -515,6 +515,10 @@ export async function syncGithub({
     return { summary: s }
   }
 
+  // Set per repo before its events are recorded: a repo marked `hideActivity`
+  // never auto-publishes, whoever authored the work.
+  let repoHidden = false
+
   async function recordEvent(
     source: Record<string, unknown>,
     kind: string,
@@ -529,7 +533,7 @@ export async function syncGithub({
     // curator's decision always wins.
     internalOnly = false,
   ) {
-    const autoPublish = shouldAutoPublish(logins, internalOnly, publishActors)
+    const autoPublish = !repoHidden && shouldAutoPublish(logins, internalOnly, publishActors)
     const createOverrides = autoPublish ? { published: true } : {}
     const res = await upsert('activity-events', 'externalId', source.externalId as string, source, seedIfEmpty, createOverrides)
     if (res === 'created') summary.events.created++
@@ -549,6 +553,7 @@ export async function syncGithub({
 
     for (const repo of repos) {
       summary.repos.seen++
+      repoHidden = false
       const fullName = repo.full_name
       try {
         const res = await upsert('repos', 'fullName', fullName, {
@@ -572,7 +577,8 @@ export async function syncGithub({
           depth: 0,
           overrideAccess: true,
         })
-        const rp = repoDoc.docs[0] as unknown as { project?: unknown } | undefined
+        const rp = repoDoc.docs[0] as unknown as { project?: unknown; hideActivity?: boolean | null } | undefined
+        repoHidden = rp?.hideActivity === true
         const projId =
           rp && rp.project != null ? (typeof rp.project === 'object' ? (rp.project as { id: unknown }).id : rp.project) : null
         const projectSeed = projId != null ? { project: projId } : {}
