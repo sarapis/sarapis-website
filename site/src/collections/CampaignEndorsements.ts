@@ -12,7 +12,7 @@ import { campaignEndorsementEmails } from '../hooks/campaignEmails'
 /**
  * CampaignEndorsements — signatures for a campaign, as an individual or an
  * organization (WeGov's "The World is Going Open Source" endorsers, and the
- * ospo.opensource.nyc endorsements, `campaign: 'nyc-ospo'`). Slug matches
+ * ospo.nyc endorsements, `campaign: 'nyc-ospo'`). Slug matches
  * Strapi's `campaign-endorsements` so the front-end only swaps the API host.
  * Anonymous create; PUBLIC read of `published` docs only; manage admin-only.
  * Private fields (email, contactName, source, wantsUpdates) are withheld from
@@ -92,7 +92,7 @@ export const CampaignEndorsements: CollectionConfig = {
     { name: 'website', type: 'text', access: { read: publicUnlessHidden }, admin: { description: 'Organization website (organizations).' } },
     { name: 'contactName', type: 'text', access: { read: authenticatedField }, admin: { description: 'Contact person (organizations). PRIVATE — the org name is public, its staff are not.' } },
     { name: 'campaign', type: 'text' },
-    /* PUBLIC DISPLAY CONSENT, asked on every new form (ospo.opensource.nyc):
+    /* PUBLIC DISPLAY CONSENT, asked on every new form (ospo.nyc):
        an individual's "show my name publicly", an organization's "you may show
        our name and logo". Only an explicit `false` hides: the identifying
        fields (name, title, organization, website, quote, logo) are then

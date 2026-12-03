@@ -175,7 +175,7 @@ let allowedCache: { at: number; value: Promise<{ hosts: Set<string>; keys: Set<s
 /**
  * Hosts, and normalised host/path keys, of the published projects' sites and of the
  * websites of published, shown organization endorsements — the only ones the asset
- * routes may fetch. (ospo.opensource.nyc shows an endorsing organization's logo from
+ * routes may fetch. (ospo.nyc shows an endorsing organization's logo from
  * /next/logo when no logo was attached on approval.) Memoised for a minute, so a stream of requests for unlisted
  * sites costs one query a minute rather than one each.
  */

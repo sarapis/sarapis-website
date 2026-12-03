@@ -19,7 +19,7 @@ import { getServerSideURL } from '../utilities/getURL'
  *
  * Per-campaign settings (env, so addresses and ids stay out of this public repo):
  *   CAMPAIGN_EMAIL_<KEY>_FROM        sender on a Resend-verified domain,
- *                                    e.g. "NYC OSPO campaign <ospo@updates.opensource.nyc>"
+ *                                    e.g. "NYC OSPO campaign <updates@ospo.nyc>"
  *   CAMPAIGN_EMAIL_<KEY>_REPLY_TO    where replies go (one address, or comma-separated)
  *   CAMPAIGN_EMAIL_<KEY>_SEGMENT_ID  Resend segment (the list) for opted-in people
  *   CAMPAIGN_EMAIL_<KEY>_TOPIC_ID    Resend topic, so a broadcast's unsubscribe

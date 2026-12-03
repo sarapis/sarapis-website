@@ -5,7 +5,7 @@ import { describe, it, beforeAll, afterAll, expect } from 'vitest'
 import { loadAllowedSites } from '@/app/(frontend)/siteAssets'
 
 /**
- * /next/logo may fetch an endorsing organization's website (ospo.opensource.nyc
+ * /next/logo may fetch an endorsing organization's website (ospo.nyc
  * shows its logo from there), but only once the endorsement is approved, and
  * never for one that declined public display or for an individual: the route
  * must not become a proxy for any site someone submits.
