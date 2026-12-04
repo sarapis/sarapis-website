@@ -6,7 +6,7 @@ import { Carousel } from './Carousel'
 import { HoverCard, IconLink, Mono, Thumb } from './RdCards'
 import { monogram } from './rd'
 
-export type PostCard = { id: number; slug: string; title: string; cat: string; date: string; img: string | null }
+export type PostCard = { id: number; slug: string; title: string; cat: string; date: string; img: string | null; focus?: string }
 
 /** Home "Recent posts": category filter chips over a three-up carousel of hover-reveal cards. */
 export function PostsSection({ posts, cats }: { posts: PostCard[]; cats: string[] }) {
@@ -49,6 +49,7 @@ export function PostsSection({ posts, cats }: { posts: PostCard[]; cats: string[
             href={`/posts/${p.slug}`}
             label={p.title}
             img={p.img}
+            imgFocus={p.focus}
             alt={p.title}
             thumb={<Thumb name={p.title} label={monogram(p.cat)} />}
             gap={10}
