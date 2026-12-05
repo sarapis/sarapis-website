@@ -30,7 +30,7 @@ export const Homepage: GlobalConfig = {
           name: 'lead',
           type: 'textarea',
           defaultValue:
-            'Open source offers abundance. We use its methods, technologies, culture and more to deliver solutions to people in New York City and beyond.',
+            'Open source offers abundance. We use its methods, technologies, culture and spirit to deliver solutions for people in New York City and beyond.',
         },
         { name: 'primaryCtaLabel', type: 'text', defaultValue: 'Let’s talk' },
         { name: 'primaryCtaHref', type: 'text', defaultValue: '#contact' },

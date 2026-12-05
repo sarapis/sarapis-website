@@ -5,7 +5,7 @@ import { getServerSideURL } from './getURL'
 export const SITE_NAME = 'Sarapis'
 export const SITE_TAGLINE = 'Free, libre & open source for nonprofits and the public sector'
 export const SITE_DESCRIPTION =
-  'Open source offers abundance. We use its methods, technologies, culture and more to deliver solutions to people in New York City and beyond.'
+  'Open source offers abundance. We use its methods, technologies, culture and spirit to deliver solutions for people in New York City and beyond.'
 
 /** The share card for a path: /next/og/<kind>/<key> (next/og/[kind]/[key]/route.tsx). */
 export const ogCard = (
