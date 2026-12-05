@@ -2,6 +2,21 @@
 
 export const mediaUrl = (m: any): string | null => (m && typeof m === 'object' ? m.url || null : null)
 
+/** CSS object-position for an upload's focal point (set in /admin by clicking the image); undefined = centred. */
+export const mediaFocus = (m: any): string | undefined => {
+  if (!m || typeof m !== 'object') return undefined
+  const x = Number(m.focalX), y = Number(m.focalY)
+  if (!Number.isFinite(x) || !Number.isFinite(y) || (x === 50 && y === 50)) return undefined
+  const clamp = (n: number) => Math.min(100, Math.max(0, n))
+  return `${clamp(x)}% ${clamp(y)}%`
+}
+
+/** A post's card image: its hero image, else its share image, with that upload's focal point. */
+export const postCardImage = (p: any): { img: string | null; focus?: string } => {
+  const m = mediaUrl(p?.heroImage) ? p.heroImage : mediaUrl(p?.meta?.image) ? p.meta.image : null
+  return { img: mediaUrl(m), focus: mediaFocus(m) }
+}
+
 export const siteHref = (site: string) => (/^https?:\/\//.test(site) ? site : `https://${site}`)
 export const siteLabel = (site: string) => site.replace(/^https?:\/\//, '').replace(/\/$/, '')
 

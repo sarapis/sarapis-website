@@ -9,7 +9,7 @@ import { ProjectsView } from './ProjectsView'
 import { PostsSection, type PostCard } from './PostsSection'
 import { Carousel } from './Carousel'
 import { CaseStudyCard, caseStudySlug } from './RdCards'
-import { fmtMonthYear, mediaUrl } from './rd'
+import { fmtMonthYear, postCardImage } from './rd'
 import { absoluteUrl, ogCard, pageMeta, SITE_DESCRIPTION } from '@/utilities/pageMeta'
 
 export const dynamic = 'force-dynamic'
@@ -88,7 +88,7 @@ export default async function HomePage({
     title: p.title,
     cat: catOf(p),
     date: fmtMonthYear(p.publishedAt),
-    img: mediaUrl(p.heroImage) || mediaUrl(p.meta?.image),
+    ...postCardImage(p),
   }))
   const cats = [...new Set(postCards.map((p) => p.cat))].slice(0, 6)
 

@@ -7,7 +7,7 @@ import React, { useEffect, useRef, useState } from 'react'
  * social-preview image answers 404), so the placeholder art underneath shows
  * cleanly instead of a broken-image icon.
  */
-export function CardImg({ src, alt = '' }: { src: string; alt?: string }) {
+export function CardImg({ src, alt = '', focus }: { src: string; alt?: string; focus?: string }) {
   const [failed, setFailed] = useState(false)
   const ref = useRef<HTMLImageElement>(null)
   useEffect(() => {
@@ -17,5 +17,5 @@ export function CardImg({ src, alt = '' }: { src: string; alt?: string }) {
   }, [])
   if (failed) return null
   // eslint-disable-next-line @next/next/no-img-element
-  return <img ref={ref} src={src} alt={alt} loading="lazy" onError={() => setFailed(true)} />
+  return <img ref={ref} src={src} alt={alt} loading="lazy" style={focus ? { objectPosition: focus } : undefined} onError={() => setFailed(true)} />
 }

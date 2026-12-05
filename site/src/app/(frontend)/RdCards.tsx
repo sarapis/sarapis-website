@@ -1,7 +1,7 @@
 import React from 'react'
 import Link from 'next/link'
 import { GitHubIcon } from './RdIcons'
-import { hashOf, monogram, mediaUrl, siteHref, siteLabel } from './rd'
+import { hashOf, monogram, postCardImage, siteHref, siteLabel } from './rd'
 import { SiteMono, SiteThumb } from './SiteMono'
 import { CardImg } from './CardImg'
 
@@ -35,6 +35,7 @@ export function HoverCard({
   label,
   ratio = '3 / 4',
   img,
+  imgFocus,
   alt = '',
   thumb,
   className = '',
@@ -46,6 +47,8 @@ export function HoverCard({
   label: string
   ratio?: string
   img?: string | null
+  /** object-position for the image (an upload's focal point) */
+  imgFocus?: string
   alt?: string
   thumb?: React.ReactNode
   className?: string
@@ -66,7 +69,7 @@ export function HoverCard({
         <div className="rd-revealimg">
           {/* placeholder art sits underneath, so an image that 404s (or is transparent) just shows it */}
           {thumb}
-          {img && <CardImg src={img} alt={alt} />}
+          {img && <CardImg src={img} alt={alt} focus={imgFocus} />}
         </div>
         <div className="rd-hoverpanel" style={{ gap }}>
           {children}
@@ -196,11 +199,13 @@ export function ProjectCard({ p }: { p: ProjectCardData }) {
 /** Case-study card (home and /services). `c` is a Homepage caseStudies entry; `post` the post it links to (for its image). */
 export function CaseStudyCard({ c, post, serviceTitle }: { c: any; post?: any; serviceTitle?: string | null }) {
   const href = c.href && c.href !== '#' ? c.href : undefined
+  const { img, focus } = postCardImage(post)
   return (
     <HoverCard
       href={href}
       label={c.title}
-      img={post ? mediaUrl(post.heroImage) || mediaUrl(post.meta?.image) : null}
+      img={img}
+      imgFocus={focus}
       alt={c.title}
       thumb={<Thumb name={c.title} label={monogram(c.source || c.type || 'CS')} />}
       gap={10}
