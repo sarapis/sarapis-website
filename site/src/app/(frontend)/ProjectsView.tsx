@@ -51,33 +51,22 @@ const REGIONS = [
   { key: 'global', name: 'Global' },
 ]
 
-const PROJECT_STATUSES: { label: string; value: string | null }[] = [
-  { label: 'All', value: null },
-  { label: 'Declared', value: 'declared' },
-  { label: 'Active', value: 'active' },
-  { label: 'Reached', value: 'reached' },
-]
-
 export async function ProjectsView({
   basePath,
   anchor = '',
   region,
-  pstatus = null,
   restrictActive = false,
   featuredIds = [],
-  showStatusFilter = false,
   heading,
   metaSlot,
 }: {
   basePath: string
   anchor?: string
   region: 'all' | 'nyc' | 'global'
-  pstatus?: string | null
   restrictActive?: boolean
   /** Home: the curated "Active projects" (Homepage › Active projects), in order. Shown
-   *  instead of the full list while no region or status filter is picked. */
+   *  instead of the full list while no region filter is picked. */
   featuredIds?: (number | string)[]
-  showStatusFilter?: boolean
   heading: string
   metaSlot?: React.ReactNode
 }) {
@@ -92,7 +81,6 @@ export async function ProjectsView({
 
   const regionProjects = allProjects
     .filter((p) => (region === 'all' || regionOf(p) === region) && inScope(p))
-    .filter((p) => (pstatus ? p.status === pstatus : true))
   const idSet = new Set(regionProjects.map(pId))
   const childrenOf = new Map<number, any[]>()
   const topLevel: any[] = []
@@ -121,7 +109,7 @@ export async function ProjectsView({
 
   const byId = new Map(topLevel.map((p) => [String(pId(p)), p]))
   const curated =
-    region === 'all' && !pstatus
+    region === 'all'
       ? featuredIds.map((id) => byId.get(String(id))).filter(Boolean)
       : []
 
@@ -140,14 +128,6 @@ export async function ProjectsView({
   const regionHref = (r: string) => {
     const u = new URLSearchParams()
     if (r !== 'all') u.set('region', r)
-    if (pstatus) u.set('pstatus', pstatus)
-    const s = u.toString()
-    return (s ? `${basePath}?${s}` : basePath) + anchor
-  }
-  const chipHref = (val: string | null) => {
-    const u = new URLSearchParams()
-    if (region !== 'all') u.set('region', region)
-    if (val) u.set('pstatus', val)
     const s = u.toString()
     return (s ? `${basePath}?${s}` : basePath) + anchor
   }
@@ -171,23 +151,6 @@ export async function ProjectsView({
         </div>
       </div>
 
-      {/* Status filter (All Projects page only) */}
-      {showStatusFilter && (
-        <div className="rd-filterrow">
-          <span className="rd-label">Status</span>
-          {PROJECT_STATUSES.map((s) => (
-            <Link
-              key={s.label}
-              className={`sds-chip${(pstatus || null) === s.value ? ' sds-chip--active' : ''}`}
-              href={chipHref(s.value)}
-              scroll={false}
-            >
-              {s.label}
-            </Link>
-          ))}
-        </div>
-      )}
-
       {cards.length ? (
         <div className="rd-pgrid">
           {cards.map((c) => (
@@ -196,7 +159,7 @@ export async function ProjectsView({
         </div>
       ) : (
         <div className="sds-empty" style={{ marginTop: 28 }}>
-          No projects in this region{pstatus ? ` with status “${pstatus}”` : ''} yet.
+          No projects in this region yet.
         </div>
       )}
     </section>
