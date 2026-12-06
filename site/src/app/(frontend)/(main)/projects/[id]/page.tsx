@@ -13,7 +13,6 @@ import { cachedQuery } from '@/utilities/cachedQuery'
 import { ogCard, pageMeta } from '@/utilities/pageMeta'
 import {
   EVENT_COLOR,
-  childLabel,
   ago,
   mediaUrl,
   fmtDay,
@@ -324,7 +323,7 @@ export default async function ProjectPage({
             <h1 className="rd-phead__title">{project.name}</h1>
             {project.summary && <p className="rd-phead__sum">{project.summary}</p>}
 
-            {(project.projectLeader || project.sarapisRole || parent) && (
+            {(project.projectLeader || project.sarapisRole || parent || kids.length > 0) && (
               <div className="rd-facts-row">
                 {project.projectLeader && (
                   <div>
@@ -345,6 +344,21 @@ export default async function ProjectPage({
                       <Link href={`/projects/${parent.id}`} className="rd-plainlink">
                         {parent.name}
                       </Link>
+                    </div>
+                  </div>
+                )}
+                {kids.length > 0 && (
+                  <div>
+                    <div className="rd-label">Related projects</div>
+                    <div className="rd-facts-row__v">
+                      {kids.map((c, i) => (
+                        <React.Fragment key={c.id}>
+                          {i > 0 && ', '}
+                          <Link href={`/projects/${c.id}`} className="rd-plainlink">
+                            {c.name}
+                          </Link>
+                        </React.Fragment>
+                      ))}
                     </div>
                   </div>
                 )}
@@ -402,30 +416,6 @@ export default async function ProjectPage({
           </div>
         </div>
       </section>
-
-      {/* Related projects: this project's children, one compact row. Each carries a tag saying how it
-          relates (its own "relationship" field; empty = what this project calls its children). */}
-      {kids.length > 0 && (
-        <section id="related" className="sds-container rd-sec rd-sec--tight">
-          <div className="rd-head">
-            <h2 className="rd-h2">Related projects</h2>
-            <span className="rd-meta">{kids.length}</span>
-          </div>
-          <div className="rd-related">
-            {kids.map((c) => {
-              const tag = c.relationship || childLabel(project).one
-              return (
-                <Link key={c.id} className="rd-glass rd-lift rd-relchip" href={`/projects/${c.id}`}>
-                  <span className="rd-relchip__name">{c.name}</span>
-                  <span className="sds-tag rd-relchip__tag">
-                    {tag.charAt(0).toUpperCase() + tag.slice(1)}
-                  </span>
-                </Link>
-              )
-            })}
-          </div>
-        </section>
-      )}
 
       {/* Pinned */}
       {pinTotal > 0 && (

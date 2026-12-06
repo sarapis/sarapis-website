@@ -101,9 +101,6 @@ a.rd-meta--link, .rd-meta--link { color: var(--sds-primary); }
 .rd-twocol { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; align-items: start; }
 /* Project profile "Related projects": one wrapping row of chips, name + relationship tag */
 .rd-sec--tight { padding-top: 40px; }
-.rd-related { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
-.rd-relchip { display: inline-flex; align-items: center; gap: 10px; padding: 8px 10px 8px 16px; border-radius: 999px; text-decoration: none; color: var(--sds-foreground); font-weight: 600; font-size: 15px; }
-.rd-relchip__tag { font-weight: 500; }
 /* Project profile "In the open": activity on the left, links (repos + knowledge by type) on the right */
 .rd-opencols { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 20px; align-items: start; margin-top: 28px; }
 .rd-opencols .rd-act { margin-top: 0; }
