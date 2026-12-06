@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic'
 export const metadata: Metadata = pageMeta({
   title: 'Posts',
   description:
-    'Everything we publish, in one place — perspectives, project news, knowledge items, and a live feed of our open-source work.',
+    'Everything we publish, in one place — perspectives, project news, artifacts, and releases and new repositories from our open-source work.',
   path: '/posts',
   image: ogCard('site', 'posts'),
 })
@@ -24,15 +24,13 @@ const PER = 20
 const TYPES: { key: string; label: string }[] = [
   { key: 'perspective', label: 'Perspective' },
   { key: 'news', label: 'News & Updates' },
-  { key: 'knowledge', label: 'Knowledge' },
-  { key: 'commit', label: 'Commit Summary' },
-  { key: 'pr', label: 'Pull Request' },
+  { key: 'knowledge', label: 'Artifacts' },
   { key: 'release', label: 'Release' },
   { key: 'repo', label: 'New Repository' },
 ]
 const TYPE_LABEL: Record<string, string> = Object.fromEntries(TYPES.map((t) => [t.key, t.label]))
 const dotClass: Record<string, string> = {
-  perspective: 'release', news: 'release', knowledge: 'repo', commit: 'code', pr: 'code', release: 'release', repo: 'repo',
+  perspective: 'release', news: 'release', knowledge: 'repo', release: 'release', repo: 'repo',
 }
 
 const fmtFull = (d?: string | null) =>
@@ -47,12 +45,19 @@ type Item = {
   external: boolean
   meta: string
   tags?: string[]
+  /** ids of the projects it belongs to */
+  projects: number[]
+}
+
+const relId = (v: any): number | null => {
+  const id = v && typeof v === 'object' ? v.id : v
+  return typeof id === 'number' ? id : null
 }
 
 export default async function PostsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ type?: string; page?: string; tag?: string }>
+  searchParams: Promise<{ type?: string; page?: string; tag?: string; project?: string }>
 }) {
   const sp = await searchParams
   const activeType = sp.type && TYPE_LABEL[sp.type] ? sp.type : null
@@ -64,13 +69,41 @@ export default async function PostsPage({
 
   // One cached feed for every tag/page combination (see cachedQuery): filtering and
   // paging happen below, in memory.
-  const [postsRes, knowledgeRes, eventsRes] = await cachedQuery('posts-feed', () =>
+  // Commits and pull requests are not shown here (they stay on each project's page), so only
+  // releases and new repositories are fetched from the activity feed.
+  const [postsRes, knowledgeRes, eventsRes, projectsRes, reposRes] = await cachedQuery('posts-feed', () =>
     Promise.all([
       payload.find({ collection: 'posts', where: { _status: { equals: 'published' } }, sort: '-publishedAt', limit: 300, depth: 1 }),
-      payload.find({ collection: 'knowledge-items', where: { published: { equals: true } }, sort: '-date', limit: 300, depth: 1 }),
-      payload.find({ collection: 'activity-events', where: { published: { equals: true } } as Where, sort: '-occurredAt', limit: 500, depth: 1 }),
+      payload.find({ collection: 'knowledge-items', where: { published: { equals: true } }, sort: '-date', limit: 300, depth: 0 }),
+      payload.find({
+        collection: 'activity-events',
+        where: { published: { equals: true }, kind: { in: ['release', 'repo'] } } as Where,
+        sort: '-occurredAt',
+        limit: 500,
+        depth: 0,
+      }),
+      payload.find({ collection: 'projects', where: { published: { equals: true } }, sort: 'name', limit: 200, depth: 0, pagination: false }),
+      payload.find({ collection: 'repos', limit: 2000, depth: 0, pagination: false }),
     ]),
   )
+
+  // Projects (published only) and their descendants, so picking a flagship also shows its subprojects.
+  const projects = projectsRes.docs as any[]
+  const projectById = new Map(projects.map((p) => [p.id as number, p]))
+  const kidsOf = new Map<number, number[]>()
+  for (const p of projects) {
+    const par = relId(p.parent)
+    if (par != null && projectById.has(par)) kidsOf.set(par, [...(kidsOf.get(par) || []), p.id])
+  }
+  const withDescendants = (id: number): Set<number> => {
+    const out = new Set<number>([id])
+    const stack = [id]
+    while (stack.length) for (const k of kidsOf.get(stack.pop()!) || []) if (!out.has(k)) out.add(k), stack.push(k)
+    return out
+  }
+  const repoProject = new Map((reposRes.docs as any[]).map((r) => [r.fullName as string, relId(r.project)]))
+  const known = (ids: (number | null)[]) => ids.filter((i): i is number => i != null && projectById.has(i))
+  const activeProject = sp.project && projectById.has(Number(sp.project)) ? Number(sp.project) : null
 
   const items: Item[] = []
 
@@ -92,12 +125,12 @@ export default async function PostsPage({
       external: false,
       meta: catLabel,
       tags: tags.map((t: any) => String(t.slug).toLowerCase()),
+      projects: known(Array.isArray(p.projects) ? p.projects.map(relId) : []),
     })
   }
 
   for (const k of knowledgeRes.docs as any[]) {
     const isLink = k.kind === 'link'
-    const artifactUrl = k.artifact && typeof k.artifact === 'object' ? k.artifact.url : null
     items.push({
       key: `kb-${k.id}`,
       type: 'knowledge',
@@ -106,6 +139,7 @@ export default async function PostsPage({
       href: isLink ? k.url || null : `/knowledge/${k.id}`,
       external: isLink,
       meta: isLink ? 'Link' : `.${k.fileType || 'doc'}`,
+      projects: known([relId(k.project)]),
     })
   }
 
@@ -124,6 +158,7 @@ export default async function PostsPage({
       href: url,
       external: true,
       meta: e.repoFullName || '',
+      projects: known([relId(e.project) ?? repoProject.get(e.repoFullName) ?? null]),
     })
   }
 
@@ -131,8 +166,16 @@ export default async function PostsPage({
   const present = new Set(items.map((i) => i.type))
   const availableTypes = TYPES.filter((t) => present.has(t.key))
 
+  // Which project chips to show — only projects with at least one item (counting their subprojects).
+  const availableProjects = projects.filter((p) => {
+    const ids = withDescendants(p.id)
+    return items.some((i) => i.projects.some((x) => ids.has(x)))
+  })
+  const projectIds = activeProject != null ? withDescendants(activeProject) : null
+
   const filtered = items
     .filter((i) => (activeType ? i.type === activeType : true))
+    .filter((i) => (projectIds ? i.projects.some((x) => projectIds.has(x)) : true))
     .filter((i) => (activeTag ? i.tags?.includes(activeTag) : true))
     .sort((a, b) => (b.date ? Date.parse(b.date) : 0) - (a.date ? Date.parse(a.date) : 0))
 
@@ -141,21 +184,21 @@ export default async function PostsPage({
   const cur = Math.min(page, totalPages)
   const pageItems = filtered.slice((cur - 1) * PER, cur * PER)
 
-  const chipHref = (t: string | null) => {
+  const href = (o: { type?: string | null; tag?: string | null; project?: number | null; page?: number }) => {
     const u = new URLSearchParams()
-    if (t) u.set('type', t)
-    if (activeTag) u.set('tag', activeTag)
+    const type = 'type' in o ? o.type : activeType
+    const tag = 'tag' in o ? o.tag : activeTag
+    const project = 'project' in o ? o.project : activeProject
+    if (type) u.set('type', type)
+    if (tag) u.set('tag', tag)
+    if (project != null) u.set('project', String(project))
+    if (o.page && o.page > 1) u.set('page', String(o.page))
     const s = u.toString()
     return s ? `/posts?${s}` : '/posts'
   }
-  const pageHref = (n: number) => {
-    const u = new URLSearchParams()
-    if (activeType) u.set('type', activeType)
-    if (activeTag) u.set('tag', activeTag)
-    if (n > 1) u.set('page', String(n))
-    const s = u.toString()
-    return s ? `/posts?${s}` : '/posts'
-  }
+  const chipHref = (t: string | null) => href({ type: t })
+  const projectHref = (p: number | null) => href({ project: p })
+  const pageHref = (n: number) => href({ page: n })
 
   return (
     <div className="sds-page sds-project">
@@ -170,14 +213,14 @@ export default async function PostsPage({
           <h1 className="sds-projhead__title">Posts</h1>
         </div>
         <p className="sds-projhead__sum" style={{ maxWidth: '52rem' }}>
-          Everything we publish, in one place — perspectives and project news, knowledge items, and a
-          live feed of our open-source work.
+          Everything we publish, in one place — perspectives and project news, artifacts, and the
+          releases and new repositories from our open-source work.
         </p>
       </section>
 
       <section className="sds-container sds-band sds-band--first">
         {/* Type filter */}
-        <div className="sds-toolbar" style={{ marginBottom: 'var(--sds-space-6)' }}>
+        <div className="sds-toolbar" style={{ marginBottom: 'var(--sds-space-6)', flexDirection: 'column', alignItems: 'flex-start' }}>
           <div style={{ display: 'flex', gap: 'var(--sds-space-2)', alignItems: 'center', flexWrap: 'wrap' }}>
             <span className="sds-seclead__meta">Type</span>
             <Link className={`sds-chip${!activeType ? ' sds-chip--active' : ''}`} href={chipHref(null)} scroll={false}>
@@ -189,11 +232,29 @@ export default async function PostsPage({
               </Link>
             ))}
             {activeTag && (
-              <Link className="sds-chip sds-chip--active" href={activeType ? `/posts?type=${activeType}` : '/posts'} scroll={false} title="Clear tag">
+              <Link className="sds-chip sds-chip--active" href={href({ tag: null })} scroll={false} title="Clear tag">
                 #{activeTagLabel} ✕
               </Link>
             )}
           </div>
+          {availableProjects.length > 0 && (
+            <div style={{ display: 'flex', gap: 'var(--sds-space-2)', alignItems: 'center', flexWrap: 'wrap', }}>
+              <span className="sds-seclead__meta">Project</span>
+              <Link className={`sds-chip${activeProject == null ? ' sds-chip--active' : ''}`} href={projectHref(null)} scroll={false}>
+                All
+              </Link>
+              {availableProjects.map((p) => (
+                <Link
+                  key={p.id}
+                  className={`sds-chip${activeProject === p.id ? ' sds-chip--active' : ''}`}
+                  href={projectHref(p.id)}
+                  scroll={false}
+                >
+                  {p.name}
+                </Link>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* List */}
@@ -224,7 +285,10 @@ export default async function PostsPage({
               )
             })
           ) : (
-            <div className="sds-empty">Nothing here yet{activeType ? ` under “${TYPE_LABEL[activeType]}”` : ''}.</div>
+            <div className="sds-empty">
+              Nothing here yet{activeType ? ` under “${TYPE_LABEL[activeType]}”` : ''}
+              {activeProject != null ? ` for ${projectById.get(activeProject)?.name}` : ''}.
+            </div>
           )}
         </div>
 

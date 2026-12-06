@@ -150,6 +150,16 @@ export const Posts: CollectionConfig<'posts'> = {
               hasMany: true,
               relationTo: 'tags',
             },
+            {
+              name: 'projects',
+              type: 'relationship',
+              admin: {
+                position: 'sidebar',
+                description: 'The projects this post is about. /posts can be filtered by project.',
+              },
+              hasMany: true,
+              relationTo: 'projects',
+            },
           ],
           label: 'Meta',
         },
