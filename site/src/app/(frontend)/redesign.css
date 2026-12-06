@@ -379,6 +379,8 @@ a.rd-meta--link, .rd-meta--link { color: var(--sds-primary); }
 .rd-crumb__sep { color: var(--sds-muted-foreground); }
 .rd-crumb__here { color: var(--sds-muted-foreground); }
 .rd-phead__grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 48px; align-items: center; margin-top: 36px; }
+.rd-phead__grid--solo { grid-template-columns: minmax(0, 1fr); }
+.rd-phead__grid--solo .rd-phead__sum { max-width: 46rem; }
 .rd-phead__left { display: flex; flex-direction: column; gap: 18px; }
 .rd-phead__ident { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .rd-phead__title { margin: 0; font-family: var(--sds-font-serif); font-weight: 500; font-size: clamp(2.6rem, 5vw, 4.2rem); line-height: 1.02; letter-spacing: -.01em; overflow-wrap: anywhere; }

@@ -310,7 +310,7 @@ export default async function ProjectPage({
           <span className="rd-crumb__here">{project.name}</span>
         </nav>
 
-        <div className="rd-phead__grid">
+        <div className={`rd-phead__grid${shot ? '' : ' rd-phead__grid--solo'}`}>
           <div className="rd-phead__left">
             <div className="rd-phead__ident">
               <Mono text={mono} size={56} site={project.site} logo={self.logo} />
@@ -407,13 +407,16 @@ export default async function ProjectPage({
             </div>
           </div>
 
-          <div className="rd-glass rd-rise rd-phead__frame">
-            <div className="rd-phead__shot">
-              {/* empty placeholder underneath: an unset or broken screenshot just shows it */}
-              <Thumb name={project.name} />
-              {shot && <CardImg src={shot} />}
+          {/* The screenshot frame only when the project has a screenshot; without one the text takes the full width. */}
+          {shot && (
+            <div className="rd-glass rd-rise rd-phead__frame">
+              <div className="rd-phead__shot">
+                {/* placeholder underneath: a broken screenshot just shows it */}
+                <Thumb name={project.name} />
+                <CardImg src={shot} />
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </section>
 
