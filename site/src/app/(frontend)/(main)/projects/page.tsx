@@ -18,11 +18,10 @@ export const metadata: Metadata = pageMeta({
 export default async function AllProjectsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ region?: string; pstatus?: string }>
+  searchParams: Promise<{ region?: string }>
 }) {
   const sp = await searchParams
   const region = sp.region === 'global' ? 'global' : sp.region === 'nyc' ? 'nyc' : 'all'
-  const pstatus = sp.pstatus || null
 
   return (
     <div className="sds-page sds-project">
@@ -46,10 +45,7 @@ export default async function AllProjectsPage({
       <ProjectsView
         basePath="/projects"
         region={region}
-        pstatus={pstatus}
-        showStatusFilter
         heading="Projects"
-        metaSlot={<span className="rd-meta rd-chipmeta">Tiles on each card link to what’s inside it</span>}
       />
     </div>
   )

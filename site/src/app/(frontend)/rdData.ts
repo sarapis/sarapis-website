@@ -4,7 +4,7 @@ import type { ProjectCardData } from './RdCards'
 
 const idOf = (r: any) => (r && typeof r === 'object' ? r.id : r)
 
-const REGION_LABEL: Record<string, string> = { nyc: 'New York City', global: 'Global movement' }
+const REGION_LABEL: Record<string, string> = { nyc: 'New York City', global: 'Global' }
 
 export type ProjectMeta = {
   latest: Map<number, any>

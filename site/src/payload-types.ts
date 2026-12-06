@@ -453,6 +453,10 @@ export interface Post {
   relatedPosts?: (number | Post)[] | null;
   categories?: (number | Category)[] | null;
   tags?: (number | Tag)[] | null;
+  /**
+   * The projects this post is about. /posts can be filtered by project.
+   */
+  projects?: (number | Project)[] | null;
   meta?: {
     title?: string | null;
     /**
@@ -521,6 +525,108 @@ export interface Tag {
    * URL-safe id (auto-derived from the title if left blank).
    */
   slug?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "projects".
+ */
+export interface Project {
+  id: number;
+  name: string;
+  status?: ('declared' | 'active' | 'reached') | null;
+  focusArea?: ('open-government' | 'human-services' | 'emergency-management' | 'collaborative-economy') | null;
+  /**
+   * Which region tab this project shows under on the home Projects section.
+   */
+  region?: ('nyc' | 'global') | null;
+  /**
+   * Lineage role. Children nest under their flagship parent.
+   */
+  role?: ('flagship' | 'child' | 'standalone') | null;
+  /**
+   * What this project’s children (the projects that name it as their parent) are called on the site — e.g. Databook’s are Features, WeGovNYC’s are Subprojects. Only matters for a project that has children.
+   */
+  childLabel?: ('subprojects' | 'features' | 'integrations') | null;
+  /**
+   * Optional lineage chip, e.g. "Experiment → App → Integrated".
+   */
+  lineage?: string | null;
+  /**
+   * Public site URL (shown as the ↗ project-home link), e.g. databook.nyc.
+   */
+  site?: string | null;
+  /**
+   * The project’s logo, shown large on its card (home and All Projects) and in the small tile at the top of its own page. A transparent PNG or SVG on a plain background works best; a wide wordmark is fine. Leave empty to use the logo found on the project’s website automatically (or the project’s initials if it has none).
+   */
+  logo?: (number | null) | Media;
+  /**
+   * A screenshot of the software, shown in the image box at the top right of the project’s own page. Landscape (about 16:10) at 1600px wide or more looks best; it is shown whole, not cropped. Leave empty and the box stays an empty placeholder.
+   */
+  screenshot?: (number | null) | Media;
+  /**
+   * Parent project — organizes projects into a tree.
+   */
+  parent?: (number | null) | Project;
+  /**
+   * How this project relates to its parent, shown as a tag on the parent’s page (e.g. "Feature", "Integration", "Fork"). Only matters when a parent is set.
+   */
+  relationship?: string | null;
+  summary?: string | null;
+  /**
+   * Person who leads this project. Shown in the profile header, the projects list cards, and the child rows. Leave blank to hide it.
+   */
+  projectLeader?: string | null;
+  /**
+   * What Sarapis does on this project, e.g. stewardship, hosting, development. Shown in the profile header. NOT the 'Lineage role' field above (flagship/child/standalone) - that one is about how projects nest.
+   */
+  sarapisRole?: string | null;
+  /**
+   * Free-text workspace labels (e.g. Databook2).
+   */
+  workspaceTags?: string[] | null;
+  /**
+   * Repos under this project — create, edit, and remove inline.
+   */
+  repos?: {
+    docs?: (number | Repo)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  /**
+   * Google Drive folder id (Phase 4 — drive-sync).
+   */
+  driveFolderId?: string | null;
+  published?: boolean | null;
+  pinned?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "repos".
+ */
+export interface Repo {
+  id: number;
+  /**
+   * owner/repo — the sync key. Set it when adding a repo by hand; it cannot be changed afterwards (renaming it would orphan the synced events).
+   */
+  fullName: string;
+  description?: string | null;
+  url?: string | null;
+  lastPushedAt?: string | null;
+  project?: (number | null) | Project;
+  focusArea?: ('open-government' | 'human-services' | 'emergency-management' | 'collaborative-economy') | null;
+  /**
+   * Show a link to this repo on its project page (public repos only).
+   */
+  published?: boolean | null;
+  /**
+   * Keep this repo's activity off the site: the sync never auto-publishes its new events. Unpublish its existing events separately.
+   */
+  hideActivity?: boolean | null;
+  pinned?: boolean | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -956,108 +1062,6 @@ export interface NewsItem {
    * Public front-ends only show published items.
    */
   published?: boolean | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "projects".
- */
-export interface Project {
-  id: number;
-  name: string;
-  status?: ('declared' | 'active' | 'reached') | null;
-  focusArea?: ('open-government' | 'human-services' | 'emergency-management' | 'collaborative-economy') | null;
-  /**
-   * Which region tab this project shows under on the home Projects section.
-   */
-  region?: ('nyc' | 'global') | null;
-  /**
-   * Lineage role. Children nest under their flagship parent.
-   */
-  role?: ('flagship' | 'child' | 'standalone') | null;
-  /**
-   * What this project’s children (the projects that name it as their parent) are called on the site — e.g. Databook’s are Features, WeGovNYC’s are Subprojects. Only matters for a project that has children.
-   */
-  childLabel?: ('subprojects' | 'features' | 'integrations') | null;
-  /**
-   * Optional lineage chip, e.g. "Experiment → App → Integrated".
-   */
-  lineage?: string | null;
-  /**
-   * Public site URL (shown as the ↗ project-home link), e.g. databook.nyc.
-   */
-  site?: string | null;
-  /**
-   * The project’s logo, shown large on its card (home and All Projects) and in the small tile at the top of its own page. A transparent PNG or SVG on a plain background works best; a wide wordmark is fine. Leave empty to use the logo found on the project’s website automatically (or the project’s initials if it has none).
-   */
-  logo?: (number | null) | Media;
-  /**
-   * A screenshot of the software, shown in the image box at the top right of the project’s own page. Landscape (about 16:10) at 1600px wide or more looks best; it is shown whole, not cropped. Leave empty and the box stays an empty placeholder.
-   */
-  screenshot?: (number | null) | Media;
-  /**
-   * Parent project — organizes projects into a tree.
-   */
-  parent?: (number | null) | Project;
-  /**
-   * How this project relates to its parent, shown as a tag on the parent’s page (e.g. "Feature", "Integration", "Fork"). Only matters when a parent is set.
-   */
-  relationship?: string | null;
-  summary?: string | null;
-  /**
-   * Person who leads this project. Shown in the profile header, the projects list cards, and the child rows. Leave blank to hide it.
-   */
-  projectLeader?: string | null;
-  /**
-   * What Sarapis does on this project, e.g. stewardship, hosting, development. Shown in the profile header. NOT the 'Lineage role' field above (flagship/child/standalone) - that one is about how projects nest.
-   */
-  sarapisRole?: string | null;
-  /**
-   * Free-text workspace labels (e.g. Databook2).
-   */
-  workspaceTags?: string[] | null;
-  /**
-   * Repos under this project — create, edit, and remove inline.
-   */
-  repos?: {
-    docs?: (number | Repo)[];
-    hasNextPage?: boolean;
-    totalDocs?: number;
-  };
-  /**
-   * Google Drive folder id (Phase 4 — drive-sync).
-   */
-  driveFolderId?: string | null;
-  published?: boolean | null;
-  pinned?: boolean | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "repos".
- */
-export interface Repo {
-  id: number;
-  /**
-   * owner/repo — the sync key. Set it when adding a repo by hand; it cannot be changed afterwards (renaming it would orphan the synced events).
-   */
-  fullName: string;
-  description?: string | null;
-  url?: string | null;
-  lastPushedAt?: string | null;
-  project?: (number | null) | Project;
-  focusArea?: ('open-government' | 'human-services' | 'emergency-management' | 'collaborative-economy') | null;
-  /**
-   * Show a link to this repo on its project page (public repos only).
-   */
-  published?: boolean | null;
-  /**
-   * Keep this repo's activity off the site: the sync never auto-publishes its new events. Unpublish its existing events separately.
-   */
-  hideActivity?: boolean | null;
-  pinned?: boolean | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1785,6 +1789,7 @@ export interface PostsSelect<T extends boolean = true> {
   relatedPosts?: T;
   categories?: T;
   tags?: T;
+  projects?: T;
   meta?:
     | T
     | {
