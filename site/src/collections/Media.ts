@@ -10,6 +10,7 @@ import { fileURLToPath } from 'url'
 
 import { mediaRead } from '../access/mediaRead'
 import { authenticated } from '../access/authenticated'
+import { safeMediaHeaders } from '../utilities/mediaHeaders'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -45,6 +46,7 @@ export const Media: CollectionConfig = {
     staticDir: process.env.MEDIA_DIR || path.resolve(dirname, '../../public/media'),
     adminThumbnail: 'thumbnail',
     focalPoint: true,
+    modifyResponseHeaders: safeMediaHeaders,
     imageSizes: [
       {
         name: 'thumbnail',
