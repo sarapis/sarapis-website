@@ -29,7 +29,7 @@
 }
 
 # deploy-site audit log (every request, refusals included): kept for two years.
-/var/log/sarapis-deploy.log {
+/var/log/sarapis-deploy.log /var/log/sarapis-deploy.log.details {
     # /var/log is group-writable by syslog on Ubuntu; logrotate refuses it without su
     su root syslog
     monthly

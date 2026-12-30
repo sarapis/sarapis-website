@@ -30,6 +30,7 @@ import { Header } from './Header/config'
 import { Homepage } from './globals/Homepage'
 import { plugins } from './plugins'
 import { defaultLexical } from '@/fields/defaultLexical'
+import { migrations } from './migrations'
 import { getServerSideURL } from './utilities/getURL'
 import { campaignConfirmEndpoint, campaignConfirmPageEndpoint } from './endpoints/campaignConfirm'
 import { collabPassStartEndpoint } from './endpoints/collab-pass'
@@ -109,6 +110,10 @@ export default buildConfig({
     // whose hand-migrated schema push can't reconcile ("index … already exists").
     push: process.env.NODE_ENV !== 'production' && process.env.PAYLOAD_DB_PUSH !== '0',
     migrationDir: path.resolve(dirname, 'migrations'),
+    // In production the server applies any new migration when it starts. SQLite migrations run
+    // without a transaction here, so deploy/deploy-site first rehearses each release on a copy
+    // of the database, and restores the snapshot if the real start fails.
+    prodMigrations: migrations,
   }),
   collections: [Sites, Pages, Posts, Events, NewsItems, Media, Categories, Tags, Users, Projects, Repos, ActivityEvents, KnowledgeItems, Tasks, ContactSubmissions, EmailSignups, CampaignSignups, CampaignEndorsements].map(
     withFrontendRevalidation,

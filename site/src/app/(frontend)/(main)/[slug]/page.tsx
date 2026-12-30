@@ -21,29 +21,10 @@ import { FocusAreaPage, isFocusArea } from '../../FocusAreaPage'
 // These pages show projects and posts, which can change without the page being saved.
 export const revalidate = 3600
 
-export async function generateStaticParams() {
-  const payload = await getPayload({ config: configPromise })
-  const pages = await payload.find({
-    collection: 'pages',
-    draft: false,
-    limit: 1000,
-    overrideAccess: false,
-    pagination: false,
-    select: {
-      slug: true,
-    },
-  })
-
-  // Slugs that have their own explicit route must not be pre-generated here, or
-  // the prerendered [slug] output shadows the explicit route (e.g. /services).
-  const RESERVED = new Set(['home', 'services', 'about', 'donate', 'privacy'])
-  const params = pages.docs
-    ?.filter((doc) => doc.slug && !RESERVED.has(doc.slug))
-    .map(({ slug }) => {
-      return { slug }
-    })
-
-  return params
+// Nothing is pre-rendered at build: images are built without a database, so no production
+// data is ever inside one. Each page is generated from the live data on its first visit.
+export function generateStaticParams() {
+  return []
 }
 
 type Args = {

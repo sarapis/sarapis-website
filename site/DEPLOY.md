@@ -9,7 +9,7 @@ run-tested locally: home, blog, posts, `/admin`, and media all serve correctly o
 - **App**: `Dockerfile` → Next.js standalone server, tagged `sarapis-site:rNN` per release, listening on `127.0.0.1:3000`.
 - **DB**: SQLite file on volume `sarapis_data` (`/app/data/sarapis.db`). Seeded from this repo's `sarapis.db` (all migrated content).
 - **Media**: 415 files / ~74 MB on volume `sarapis_media` (`/app/media`). Seeded from `public/media/`.
-- **Schema**: the app runs with `push: true`, so it reconciles the schema to the DB on boot — no separate migration step.
+- **Schema**: the server applies new migrations from `src/migrations/` when it starts (see "Schema and content changes").
 - **Old WordPress URLs**: post permalinks (`/slug` → `/posts/slug`) are already handled by in-app redirects.
 
 ## Prerequisites
@@ -155,21 +155,21 @@ Do **not** simply remove the noindex and leave it serving.
 
 ## 9. After launch
 - **Admin password:** the shipped `sarapis.db` seeds a throwaway dev login; on any deployment rotate it immediately (Log in → Users → strong password) and store it in a secrets manager — never in this repo.
-- **Deploying**: `deploy/deploy-site`, installed as `/opt/sarapis/bin/deploy-site`, accepts exactly three words.
+- **Deploying**: merge to `main` (see "Automatic deploys"). `deploy/deploy-site`, installed as `/opt/sarapis/bin/deploy-site`, accepts exactly four words.
   - `status` shows what's running and whether it answers.
+  - `release` reads a new image from stdin, gives it the next `rNN` number and deploys it (what GitHub runs).
   - `deploy-latest` recreates the container on the highest-numbered `sarapis-site:rNN` image loaded on the host.
-  - `rollback` recreates it on the next-lower image.
+  - `rollback` recreates it on the next-lower image. Database changes stay.
 
-  Ship and `docker load` the new image first. Each deploy takes a consistent database snapshot, keeping the last
-  5, then waits for the site to answer before reporting success. It never rolls back on its own: a failed health
-  check exits 1 and names the command to run.
+  Each deploy snapshots the database first, keeping the last 5, and puts the previous version back if the new one
+  doesn't answer. The newest 3 images are kept.
 
   No tag is accepted from the caller, and that is deliberate. A fixed vocabulary lets the script be the **forced
   command** of a restricted SSH key, whose `authorized_keys` line is:
   ```
   restrict,command="/opt/sarapis/bin/deploy-site" ssh-ed25519 AAAA… deploy-key
   ```
-  That key can run those three words and nothing else: no shell, no forwarding, no arguments. So an automated
+  That key can run those four words and nothing else: no shell, no forwarding, no arguments. So an automated
   deployer can hold it without holding root.
 - **Backups**: `deploy/backup/sarapis-backup.py` (Python 3 standard library only), run nightly by
   `deploy/backup/sarapis-backup.cron`. The site's state is the SQLite database plus the media directory,
@@ -200,30 +200,29 @@ Do **not** simply remove the noindex and leave it serving.
   backup and deploy logs; check it with `logrotate -d /etc/logrotate.d/sarapis`.
 - **Cert renewal**: certbot installs a renew timer automatically; confirm with `systemctl list-timers | grep certbot`.
 
-## Redeploying after code changes
-```bash
-cd /opt/sarapis-site
-git pull            # or rsync the updated code
-docker compose -f docker-compose.prod.yml up -d --build   # volumes (db + media) persist across rebuilds
-```
-The DB and media are on volumes, so rebuilds never touch your content.
+## Automatic deploys
+Merging to `main` runs the tests, builds the image on GitHub and sends it to the server (`deploy` job in
+`.github/workflows/ci.yml`). The server's `deploy-site release` then:
+1. starts the new image on a **copy** of the database. If it doesn't answer, nothing live has changed;
+2. stops the site, snapshots the database and starts the new image (a few seconds offline);
+3. if that doesn't answer, restores the snapshot and starts the previous version.
 
-## Schema changes (migrations)
-Prod runs with `push:false` (dev-only), so **schema changes do NOT auto-apply on the box** — and the slim Next-standalone runtime image has no Payload CLI, so `payload migrate` can't run inside the container. Apply migrations from a full-deps checkout, against a copy of the box DB, per the "Local → apply → copy back" rule:
+A failed deploy fails the job. The reason is in `/var/log/sarapis-deploy.log.details` on the server, not in the
+job's log, which is public.
 
-1. **Author the change** in `site/src/collections/*`; `pnpm dev` auto-syncs your local DB (push).
-2. **Create the migration** (committed): `pnpm exec payload migrate:create <name>` → new file in `site/src/migrations/`.
-3. **Apply to the box DB** (from `site/`, full deps):
-   ```bash
-   scp "$SERVER":/opt/sarapis/data/sarapis.db ./boxcopy.db
-   NODE_ENV=production DATABASE_URI="file:./boxcopy.db" pnpm exec payload migrate   # runs only unapplied migrations
-   ssh "$SERVER" 'docker stop sarapis-site && cp /opt/sarapis/data/sarapis.db /opt/sarapis/data/sarapis.db.bak-$(date +%s)'
-   scp ./boxcopy.db "$SERVER":/opt/sarapis/data/sarapis.db
-   ssh "$SERVER" 'chown 1001:1001 /opt/sarapis/data/sarapis.db && docker start sarapis-site'
-   ```
-4. **Rebuild + redeploy the image** so the baked `sarapis.db` (used for SSG) and the new migration files ship too.
+- The key and host are secrets of the `production` environment, which only `main` can use. Its variables `SITE_URL`
+  (required) and `GA_ID` (empty = no analytics) are the build's address and analytics ID. After changing one, re-run
+  the last deploy job.
+- **Images contain no site data.** `.dockerignore` excludes databases, and pages are generated from the live
+  database on first visit. Keep it that way: don't read the database at build time.
 
-> The box's migration history is baselined at `20260702_024828_initial` (the full schema as of the security-review deploy). `payload migrate` therefore only runs migrations created *after* it. For a one-off column add, the direct `ALTER TABLE` (python3 sqlite3) still works — but prefer a committed migration so the schema stays versioned. Never edit the DB inside the container.
+## Schema and content changes
+Both ship as migrations in `src/migrations/`, listed in `index.ts`, and run once, when the new version first starts.
+- Write them by hand; `migrate:create` is unsafe here (see `CLAUDE.md`). Check before adding a column, so they can
+  run twice. Only add: `rollback` puts back older code, not the older database.
+- For content, change the live document **and** its latest version, and leave text that no longer matches alone.
+  `20261230_210000_area_page_wording.ts` is an example. Small wording fixes are quicker in `/admin`.
+- Test on a copy of the database: `NODE_ENV=production DATABASE_URI=file:<copy>.db pnpm exec payload migrate`.
 
 ## Rollback
 - App issue: `docker compose -f docker-compose.prod.yml down` and the old WordPress site is still live until DNS is moved.

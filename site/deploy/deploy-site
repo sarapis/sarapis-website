@@ -4,21 +4,26 @@
 # Installed at /opt/sarapis/bin/deploy-site and used as the FORCED COMMAND of a
 # restricted SSH key: authorized_keys pins that key to this script, so whatever
 # the client asks to run arrives only as $SSH_ORIGINAL_COMMAND and is matched
-# here against three exact words. Nothing else can run with that key.
+# here against a few exact words. Nothing else can run with that key.
 #
 #   status         what is running, whether it answers, which images are loaded
+#   release        read a new image (gzipped `docker save` of sarapis-site:incoming)
+#                  from stdin, give it the next rNN number, and deploy it
 #   deploy-latest  recreate the container on the highest-numbered sarapis-site:rNN
-#                  image loaded on this host (ship + `docker load` the image first)
-#   rollback       recreate it on the next-lower image than the one running
+#                  image loaded on this host
+#   rollback       recreate it on the next-lower image than the one running. Code only:
+#                  database changes stay (they only add, so older code still works)
 #
 # No image tag is accepted from the caller, by design: a fixed vocabulary is what
 # lets the key, and a permission rule for it, be exact rather than a pattern.
 # Run directly as root on the host, the same words work as the first argument.
 #
-# Each deploy snapshots the database first (SQLite online-backup API), then
-# checks the site answers before reporting success. It does not roll back on
-# its own. A failed health check says so and exits 1; `rollback` is the
-# deliberate next step.
+# The server applies new database migrations when it starts, so a deploy goes:
+#   1. rehearse: start the new image on a COPY of the database, on another port.
+#      If it doesn't answer, stop there; the live site was never touched.
+#   2. stop the site, snapshot the database, start the new image.
+#   3. if it doesn't answer, restore the snapshot and start the previous container.
+# This script's output appears in the public repo's Actions log: print no data.
 set -uo pipefail
 
 NAME=sarapis-site
@@ -28,6 +33,12 @@ MEDIA=/opt/sarapis/media
 ENVFILE=/opt/sarapis/.env
 SNAPSHOTS=/opt/sarapis/backups/predeploy
 KEEP_SNAPSHOTS=5
+KEEP_IMAGES=3
+MAX_IMAGE_BYTES=$((600 * 1024 * 1024))
+WORK=/opt/sarapis/deploy-tmp
+LOCK=/run/lock/sarapis-deploy.lock
+PORT=3000
+REHEARSAL_PORT=3010
 LOG=/var/log/sarapis-deploy.log
 
 REQ="${SSH_ORIGINAL_COMMAND-${1-}}"
@@ -43,22 +54,25 @@ tags() {
 running_tag() {
   docker inspect --format '{{.Config.Image}}' "$NAME" 2>/dev/null | sed -n "s/^$REPO:\(r[0-9]\{1,4\}\)\$/\1/p"
 }
-code() { curl -s -o /dev/null -w '%{http_code}' --max-time 10 "http://127.0.0.1:3000$1"; }
+code() { curl -s -o /dev/null -w '%{http_code}' --max-time 10 "http://127.0.0.1:${2:-$PORT}$1"; }
+exists() { docker container inspect "$1" >/dev/null 2>&1; }
 
-# The site is up when the home page and a database-backed API route both answer.
+# The site is up when pages and a database-backed API route all answer.
+# healthy_within <seconds> <container> <port>
 healthy_within() {
   local deadline=$(( $(date +%s) + $1 ))
   while [ "$(date +%s)" -lt "$deadline" ]; do
-    [ "$(code /)" = 200 ] && [ "$(code '/api/sites?limit=1')" = 200 ] && return 0
+    [ "$(code / "$3")" = 200 ] && [ "$(code '/api/sites?limit=1' "$3")" = 200 ] &&
+      [ "$(code /projects "$3")" = 200 ] && return 0
+    # A failed migration exits the process; don't wait out the clock for it.
+    [ "$(docker inspect --format '{{.RestartCount}}{{.State.Status}}' "$2" 2>/dev/null)" = 0running ] || return 1
     sleep 2
   done
   return 1
 }
 
-snapshot_db() {
-  install -d -m 700 "$SNAPSHOTS"
-  local out="$SNAPSHOTS/sarapis-predeploy-$1-$(date -u +%Y%m%dT%H%M%SZ).db"
-  python3 - "$DATA/sarapis.db" "$out" <<'PY' || return 1
+copy_db() { # <from> <to>: a consistent copy, even of a database in use
+  python3 -I - "$1" "$2" <<'PY'
 import sqlite3, sys
 src = sqlite3.connect(f'file:{sys.argv[1]}?mode=ro', uri=True)
 dst = sqlite3.connect(sys.argv[2])
@@ -66,13 +80,62 @@ src.backup(dst)
 ok = dst.execute('PRAGMA quick_check').fetchone()[0]
 dst.close(); src.close()
 if ok != 'ok':
-    sys.exit(f'snapshot failed quick_check: {ok}')
+    sys.exit(f'copy failed quick_check: {ok}')
 PY
-  chmod 600 "$out"
-  ls -1t "$SNAPSHOTS"/sarapis-predeploy-*.db 2>/dev/null | tail -n +$((KEEP_SNAPSHOTS + 1)) | xargs -r rm -f
-  say "  db snapshot: $out"
 }
 
+SNAPSHOT=
+snapshot_db() {
+  install -d -m 700 "$SNAPSHOTS"
+  local out="$SNAPSHOTS/sarapis-predeploy-$1-$(date -u +%Y%m%dT%H%M%SZ).db"
+  copy_db "$DATA/sarapis.db" "$out" || return 1
+  chmod 600 "$out"
+  ls -1t "$SNAPSHOTS"/sarapis-predeploy-*.db 2>/dev/null | tail -n +$((KEEP_SNAPSHOTS + 1)) | xargs -r rm -f
+  SNAPSHOT=$out
+  say "  db snapshot: $(basename "$out")"
+}
+
+# start <container> <tag> <port> <data dir> [docker run options]
+start() {
+  local name=$1 tag=$2 port=$3 data=$4; shift 4
+  docker run -d --name "$name" --memory 1g -p "127.0.0.1:$port:3000" --env-file "$ENVFILE" \
+    -v "$data:/app/data" "$@" "$REPO:$tag" >/dev/null
+}
+# The container's own messages can quote data, so they go to the root-only log, not the output.
+keep_logs() { { echo "--- $1"; docker logs --tail 40 "$1" 2>&1; } >> "$LOG.details"; chmod 600 "$LOG.details"; }
+
+rehearse() {
+  local dir ok=1
+  docker rm -f "$NAME-rehearsal" >/dev/null 2>&1
+  install -d -m 700 "$WORK"
+  dir=$(mktemp -d "$WORK/rehearsal.XXXXXX") || return 1
+  if copy_db "$DATA/sarapis.db" "$dir/sarapis.db" && chown -R --reference="$DATA" "$dir" &&
+    start "$NAME-rehearsal" "$1" "$REHEARSAL_PORT" "$dir" -v "$MEDIA:/app/media:ro" &&
+    healthy_within 90 "$NAME-rehearsal" "$REHEARSAL_PORT"; then
+    ok=0
+  else
+    keep_logs "$NAME-rehearsal"
+  fi
+  docker rm -f "$NAME-rehearsal" >/dev/null 2>&1
+  rm -rf "$dir"
+  return $ok
+}
+
+# Put the previous container back, and the database too when the new image may have changed it.
+put_back() {
+  docker rm -f "$NAME" >/dev/null 2>&1
+  if [ -n "${1:-}" ]; then
+    rm -f "$DATA/sarapis.db-wal" "$DATA/sarapis.db-shm"
+    cp "$1" "$DATA/sarapis.db.restoring" && chown --reference="$DATA" "$DATA/sarapis.db.restoring" &&
+      chmod 644 "$DATA/sarapis.db.restoring" && mv -f "$DATA/sarapis.db.restoring" "$DATA/sarapis.db" ||
+      die "could not restore the database from $(basename "$1") — the site is DOWN"
+  fi
+  exists "$NAME-previous" || die "there is no previous container to go back to — the site is DOWN"
+  docker rename "$NAME-previous" "$NAME" && docker start "$NAME" >/dev/null &&
+    healthy_within 90 "$NAME" "$PORT" || die "the previous version is not answering either — the site is DOWN"
+}
+
+# deploy_tag <tag> [skip-rehearsal]. Returns 1, with the previous version serving, on failure.
 deploy_tag() {
   local tag=$1 from
   from=$(running_tag)
@@ -82,18 +145,91 @@ deploy_tag() {
     return 0
   fi
   log "deploy: ${from:-none} -> $tag"
-  snapshot_db "$tag" || die "database snapshot failed; nothing was changed"
-  docker rm -f "$NAME" >/dev/null 2>&1
-  docker run -d --name "$NAME" --restart unless-stopped --memory 1g \
-    -p 127.0.0.1:3000:3000 --env-file "$ENVFILE" \
-    -v "$DATA:/app/data" -v "$MEDIA:/app/media" \
-    "$REPO:$tag" >/dev/null || die "docker run failed for $tag — the site is DOWN; run: rollback"
-  if healthy_within 90; then
-    log "ok: $tag is serving (was ${from:-none})"
-  else
-    die "$tag started but is not answering after 90s — run: rollback (to ${from:-?})"
+  if [ -z "${2:-}" ] && ! rehearse "$tag"; then
+    log "FAILED: $tag did not start on a copy of the database; ${from:-nothing} was left alone"
+    return 1
   fi
+  if exists "$NAME"; then
+    docker stop -t 5 "$NAME" >/dev/null && docker rename "$NAME" "$NAME-previous" || die "could not stop ${from:-the site}"
+  fi
+  if ! snapshot_db "$tag"; then
+    put_back
+    log "FAILED: database snapshot failed; ${from:-nothing} is serving again"
+    return 1
+  fi
+  if start "$NAME" "$tag" "$PORT" "$DATA" -v "$MEDIA:/app/media" --restart unless-stopped &&
+    healthy_within 90 "$NAME" "$PORT"; then
+    docker rm -f "$NAME-previous" >/dev/null 2>&1
+    log "ok: $tag is serving (was ${from:-none})"
+    return 0
+  fi
+  keep_logs "$NAME"
+  put_back "$SNAPSHOT"
+  log "FAILED: $tag did not answer; the database was restored and ${from:-none} is serving again"
+  return 1
 }
+
+# Read an image from stdin and load it. It may carry one name only, or a stolen key could
+# replace another service's image on this host.
+receive() {
+  local dir n
+  install -d -m 700 "$WORK"
+  [ "$(df --output=avail -B1 "$WORK" | tail -1)" -gt $((MAX_IMAGE_BYTES * 4)) ] || die "not enough free disk space"
+  dir=$(mktemp -d "$WORK/image.XXXXXX") || die "no temporary directory"
+  head -c $((MAX_IMAGE_BYTES + 1)) > "$dir/image.tar.gz"
+  if [ "$(stat -c %s "$dir/image.tar.gz")" -gt "$MAX_IMAGE_BYTES" ]; then rm -rf "$dir"; die "the image is too large"; fi
+  if ! python3 -I - "$dir/image.tar.gz" "$REPO" <<'PY'
+import json, sys, tarfile
+path, repo = sys.argv[1:]
+try:
+    with tarfile.open(path, 'r:gz') as t:
+        files = {m.name.removeprefix('./'): m for m in t if m.isfile()}
+        read = lambda n: json.load(t.extractfile(files[n])) if n in files else None
+        manifest, index, legacy = read('manifest.json'), read('index.json'), read('repositories')
+except Exception as e:
+    sys.exit(f'not a readable image: {type(e).__name__}')
+if not manifest or [m.get('RepoTags') for m in manifest] != [[f'{repo}:incoming']]:
+    sys.exit('the image must have exactly one name')
+for m in (index or {}).get('manifests', []):
+    a = m.get('annotations') or {}
+    if a.get('io.containerd.image.name', f'docker.io/library/{repo}:incoming') != f'docker.io/library/{repo}:incoming' \
+            or a.get('org.opencontainers.image.ref.name', 'incoming') != 'incoming':
+        sys.exit('the image carries another name')
+if legacy and {k: list(v) for k, v in legacy.items()} != {repo: ['incoming']}:
+    sys.exit('the image carries another name')
+PY
+  then rm -rf "$dir"; die "the image was refused; nothing was changed"; fi
+  if ! docker load -i "$dir/image.tar.gz" >/dev/null; then rm -rf "$dir"; die "docker load failed"; fi
+  rm -rf "$dir"
+  n=$(tags | tail -1); n=${n#r}
+  TAG=r$(( ${n:-0} + 1 ))
+  docker tag "$REPO:incoming" "$REPO:$TAG" && docker rmi "$REPO:incoming" >/dev/null || die "could not name the image"
+  log "received $TAG (commit $(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$REPO:$TAG" | tr -cd '0-9a-f' | cut -c1-12))"
+}
+
+prune_images() {
+  local t running
+  running=$(running_tag)
+  for t in $(tags | head -n -$KEEP_IMAGES); do
+    [ "$t" = "$running" ] && continue
+    docker rmi "$REPO:$t" >/dev/null 2>&1 && rm -f "/opt/sarapis/$REPO-$t.tar.gz" && say "  removed old image $t"
+  done
+}
+
+trap '' HUP PIPE # a dropped connection must not stop a deploy halfway
+if [ "$REQ" != status ]; then
+  exec 9>"$LOCK"
+  flock -n 9 || die "another deploy is running"
+  # A deploy cut off halfway (a reboot) leaves the old container stopped under another name.
+  if exists "$NAME-previous"; then
+    if exists "$NAME"; then
+      docker rm -f "$NAME-previous" >/dev/null
+    else
+      log "the last deploy was cut off; starting the previous version again"
+      docker rename "$NAME-previous" "$NAME" && docker start "$NAME" >/dev/null && healthy_within 90 "$NAME" "$PORT"
+    fi
+  fi
+fi
 
 case "$REQ" in
   status)
@@ -108,16 +244,24 @@ case "$REQ" in
       say "already running $latest, the newest loaded image — nothing to do"
       exit 0
     fi
-    deploy_tag "$latest"
+    deploy_tag "$latest" || exit 1
+    ;;
+  release)
+    receive
+    if ! deploy_tag "$TAG"; then
+      docker rmi "$REPO:$TAG" >/dev/null 2>&1
+      exit 1
+    fi
+    prune_images
     ;;
   rollback)
     cur=$(running_tag)
     [ -n "$cur" ] || die "cannot tell which image is running, so cannot pick the previous one"
     prev=$(tags | awk -v c="${cur#r}" '{ n = substr($0, 2) + 0 } n < c + 0 { p = $0 } END { print p }')
     [ -n "$prev" ] || die "no image older than $cur is loaded"
-    deploy_tag "$prev"
+    deploy_tag "$prev" skip-rehearsal || exit 1
     ;;
   *)
-    die "unknown request '${REQ:0:60}' — accepted: status | deploy-latest | rollback" 2
+    die "unknown request '${REQ:0:60}' — accepted: status | release | deploy-latest | rollback" 2
     ;;
 esac

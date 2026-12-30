@@ -16,6 +16,8 @@ README.md
 scripts
 # Deploy image tarballs — must NOT be baked into the image (they doubled its size each build)
 deploy/*.tar.gz
+# Databases: an image must never contain site data (it did until r75)
+*.db
 # transient sqlite files
 *.db-wal
 *.db-shm
