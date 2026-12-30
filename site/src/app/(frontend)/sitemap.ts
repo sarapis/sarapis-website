@@ -17,6 +17,7 @@ const SKIP_PAGES = new Set([
   'about',
   'services',
   'donate',
+  'blog', // redirects to /posts
   'stripe-checkout-result',
   'subscription-confirmation',
   'thank-you-1',

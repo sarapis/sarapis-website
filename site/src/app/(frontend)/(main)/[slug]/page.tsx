@@ -11,9 +11,15 @@ import { RenderBlocks } from '@/blocks/RenderBlocks'
 import { RenderHero } from '@/heros/RenderHero'
 import { generateMeta } from '@/utilities/generateMeta'
 import { pageHeading } from '@/utilities/pageHeading'
+import { pageSections } from '@/utilities/pageSections'
 import PageClient from './page.client'
 import { LivePreviewListener } from '@/components/LivePreviewListener'
 import { Home } from '@/components/Home'
+import { ContactPage } from '../../ContactPage'
+import { FocusAreaPage, isFocusArea } from '../../FocusAreaPage'
+
+// These pages show projects and posts, which can change without the page being saved.
+export const revalidate = 3600
 
 export async function generateStaticParams() {
   const payload = await getPayload({ config: configPromise })
@@ -79,6 +85,18 @@ export default async function Page({ params: paramsPromise }: Args) {
     return <PayloadRedirects url={url} />
   }
 
+  // The pages in the old site's main menu have their own layouts; the words still come from the CMS.
+  if (isFocusArea(decodedSlug) || decodedSlug === 'contact') {
+    return (
+      <>
+        <PageClient />
+        <PayloadRedirects disableNotFound url={url} />
+        {draft && <LivePreviewListener />}
+        {decodedSlug === 'contact' ? <ContactPage page={page} /> : <FocusAreaPage page={page} />}
+      </>
+    )
+  }
+
   const { hero } = page
   const { heading, layout } = pageHeading(page)
 
@@ -109,7 +127,13 @@ export async function generateMetadata({ params: paramsPromise }: Args): Promise
     slug: decodedSlug,
   })
 
-  return generateMeta({ doc: page , kind: 'page' })
+  // These pages open with a sentence that describes them; an editor's own SEO description still wins.
+  if (page && !page.meta?.description && (isFocusArea(decodedSlug) || decodedSlug === 'contact')) {
+    const { lead } = pageSections(page)
+    if (lead) return generateMeta({ doc: { ...page, meta: { ...page.meta, description: lead } }, kind: 'page' })
+  }
+
+  return generateMeta({ doc: page, kind: 'page' })
 }
 
 const queryPageBySlug = cache(async ({ slug }: { slug: string }) => {
