@@ -64,11 +64,13 @@ curl -I http://127.0.0.1:3000/                            # expect 200
 ```
 
 ## 6. nginx + TLS
+sarapis.org sits behind Cloudflare (SSL mode Full), so the server uses a **Cloudflare origin certificate**
+(SSL/TLS → Origin Server, for `sarapis.org` and `*.sarapis.org`), not certbot. Browsers don't trust it directly:
+test the server with `curl -k --resolve sarapis.org:443:<server-ip> https://sarapis.org/`.
 ```bash
+# certificate → /etc/ssl/cloudflare/sarapis.org.pem (644), key → /etc/ssl/cloudflare/sarapis.org.key (600)
 sudo cp deploy/nginx.conf /etc/nginx/sites-available/sarapis.org
 sudo ln -s /etc/nginx/sites-available/sarapis.org /etc/nginx/sites-enabled/
-# Obtain certs (certbot rewrites the :80 block and adds the cert paths):
-sudo certbot --nginx -d sarapis.org -d www.sarapis.org
 sudo nginx -t && sudo systemctl reload nginx
 ```
 Confirm BOTH ports respond: `curl -I http://sarapis.org` (301→https) and `curl -I https://sarapis.org` (200).
@@ -118,7 +120,8 @@ drawn by `/next/og/<kind>/<key>`). Test a few pages in a share debugger (LinkedI
 Sharing Debugger) after launch; they also refresh the cards those sites have cached.
 
 **Google Analytics** is built in, off unless the image is built with `--build-arg NEXT_PUBLIC_GA_ID=G-…`
-(`src/app/(frontend)/Analytics.tsx`). It skips visitors who send Global Privacy Control or Do Not Track.
+(`src/app/(frontend)/Analytics.tsx`). It skips visitors who send Global Privacy Control or Do Not Track,
+and counts only on the host in `NEXT_PUBLIC_SERVER_URL`, so visits to `next.sarapis.org` stay out.
 Pass the same ID on every build from then on, or analytics silently stops.
 
 **Old WordPress URLs** keep working: posts through the CMS `redirects` collection (→ `/posts/<slug>`), imported
