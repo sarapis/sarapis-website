@@ -19,10 +19,8 @@ export const redirects: NextConfig['redirects'] = async () => {
   // Pages at /<slug>). These cover the rest of the old URLs, so links and search
   // results don't 404 after the switch. Permanent, so search engines move their index.
   const legacyWordPress = [
-    // Three contact pages were imported without their forms, so they were empty. /contact's own
-    // buttons still use the old child URLs: those go to the contact form on the home page, or
-    // they would lead back to /contact.
-    { source: '/contact/:page(business|media|involved)', destination: '/#contact' },
+    // Three contact pages were imported without their forms, so they were empty. The form is on /contact.
+    { source: '/contact/:page(business|media|involved)', destination: '/contact' },
     { source: '/:page(business|media|involved)', destination: '/contact' },
     // Child pages were imported flat: /human-services/orservices/ → /orservices
     {
@@ -33,7 +31,7 @@ export const redirects: NextConfig['redirects'] = async () => {
     // Taxonomy and author archives have no equivalent; everything lives on /posts.
     { source: '/:tax(tag|category|author)/:rest*', destination: '/posts' },
     { source: '/feed/:rest*', destination: '/posts' },
-    { source: '/blog/:rest+', destination: '/posts' },
+    { source: '/blog/:rest*', destination: '/posts' },
     // The old donation product and checkout pages.
     { source: '/asp-products/:rest*', destination: '/donate' },
     { source: '/stripe-checkout-result', destination: '/donate/thanks' },

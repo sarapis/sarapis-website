@@ -171,6 +171,10 @@ page chrome (home passes `home`); `RdCards.tsx` holds the hover-reveal card. Pro
 project's site via `/next/logo`, else initials) and `screenshot` (the image box on the project page; never on the card).
 Board members have an optional `portrait` upload (falls back to the photo in `public/board/`, see `BOARD_PHOTOS` in `rd.ts`); case studies have no image field. These columns ship as Payload migrations in `site/src/migrations/` (`20261021_*`).
 
+The old site's main-menu pages have their own layouts, picked by slug in `(main)/[slug]/page.tsx`: `FocusAreaPage.tsx` (open-government, human-services,
+emergency-management, collaborative-economy; projects come from each project's `focusArea`) and `ContactPage.tsx`. Their words stay in the CMS page:
+`utilities/pageSections.ts` reads the blocks into a lead, introduction and sections, and passes on anything it doesn't recognise (`tests/int/page-sections.int.spec.ts`).
+
 ⚠ **`payload migrate:create` is unsafe here until the snapshot is refreshed.** `src/migrations/*.json` (the schema snapshot it diffs
 against) predates the hand-applied `deploy/migration-round*.sql` changes, so a generated migration would try to re-add columns the box
 already has (`projects.region`, `homepage_board`, …) and fail. Hand-write new migrations (see the `20261021_*` ones: they check
