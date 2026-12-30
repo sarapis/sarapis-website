@@ -10,6 +10,7 @@ import { homeStatic } from '@/endpoints/seed/home-static'
 import { RenderBlocks } from '@/blocks/RenderBlocks'
 import { RenderHero } from '@/heros/RenderHero'
 import { generateMeta } from '@/utilities/generateMeta'
+import { pageHeading } from '@/utilities/pageHeading'
 import PageClient from './page.client'
 import { LivePreviewListener } from '@/components/LivePreviewListener'
 import { Home } from '@/components/Home'
@@ -78,7 +79,8 @@ export default async function Page({ params: paramsPromise }: Args) {
     return <PayloadRedirects url={url} />
   }
 
-  const { hero, layout } = page
+  const { hero } = page
+  const { heading, layout } = pageHeading(page)
 
   return (
     <article className="pt-16 pb-24">
@@ -89,6 +91,11 @@ export default async function Page({ params: paramsPromise }: Args) {
       {draft && <LivePreviewListener />}
 
       <RenderHero {...hero} />
+      {heading && (
+        <div className="container">
+          <h1 className="font-serif text-3xl md:text-5xl font-medium leading-[1.1] max-w-3xl">{heading}</h1>
+        </div>
+      )}
       <RenderBlocks blocks={layout} />
     </article>
   )

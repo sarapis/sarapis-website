@@ -1,3 +1,4 @@
+import { limitedEmail } from '../fields/submissionLimits'
 import type { CollectionConfig } from 'payload'
 
 import { anyone } from '../access/anyone'
@@ -26,7 +27,7 @@ export const EmailSignups: CollectionConfig = {
     ],
   },
   fields: [
-    { name: 'email', type: 'email', required: true, unique: true },
+    { name: 'email', type: 'email', required: true, unique: true, validate: limitedEmail },
     { name: 'source', type: 'text', maxLength: 100, admin: { description: 'Where the signup came from (e.g. about-support).' } },
     // Honeypot — accepted into the create payload, validated in beforeValidate, never stored.
     { name: 'website', type: 'text', virtual: true, admin: { hidden: true } },

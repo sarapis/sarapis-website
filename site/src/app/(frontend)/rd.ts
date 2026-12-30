@@ -5,7 +5,9 @@ export const mediaUrl = (m: any): string | null => (m && typeof m === 'object' ?
 /** CSS object-position for an upload's focal point (set in /admin by clicking the image); undefined = centred. */
 export const mediaFocus = (m: any): string | undefined => {
   if (!m || typeof m !== 'object') return undefined
-  const x = Number(m.focalX), y = Number(m.focalY)
+  // Number(null) and Number('') are 0, which would crop an image with no focal point to its top-left.
+  const num = (v: unknown) => (v === null || v === undefined || v === '' ? NaN : Number(v))
+  const x = num(m.focalX), y = num(m.focalY)
   if (!Number.isFinite(x) || !Number.isFinite(y) || (x === 50 && y === 50)) return undefined
   const clamp = (n: number) => Math.min(100, Math.max(0, n))
   return `${clamp(x)}% ${clamp(y)}%`

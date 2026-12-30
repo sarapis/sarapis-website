@@ -21,6 +21,10 @@ const SKIP_PAGES = new Set([
   'subscription-confirmation',
   'thank-you-1',
   'dc-next-test',
+  // Redirected to /contact (redirects.ts).
+  'business',
+  'media',
+  'involved',
 ])
 
 type Entry = { path: string; updatedAt?: string | null }

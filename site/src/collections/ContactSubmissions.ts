@@ -1,3 +1,4 @@
+import { limitedEmail } from '../fields/submissionLimits'
 import type { CollectionConfig } from 'payload'
 
 import { anyone } from '../access/anyone'
@@ -25,7 +26,7 @@ export const ContactSubmissions: CollectionConfig = {
   },
   fields: [
     { name: 'name', type: 'text', required: true, maxLength: 200 },
-    { name: 'email', type: 'email', required: true },
+    { name: 'email', type: 'email', required: true, validate: limitedEmail },
     { name: 'message', type: 'textarea', required: true, maxLength: 5000 },
     // Honeypot — accepted into the create payload, validated in beforeValidate, never stored.
     { name: 'website', type: 'text', virtual: true, admin: { hidden: true } },

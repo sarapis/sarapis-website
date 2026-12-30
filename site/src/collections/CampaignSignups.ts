@@ -1,3 +1,4 @@
+import { limitedEmail, MAX_SHORT } from '../fields/submissionLimits'
 import type { CollectionConfig } from 'payload'
 
 import { anyone } from '../access/anyone'
@@ -33,8 +34,8 @@ export const CampaignSignups: CollectionConfig = {
     ],
   },
   fields: [
-    { name: 'email', type: 'email', required: true },
-    { name: 'campaign', type: 'text', admin: { description: 'Campaign key the signup came from, e.g. "un-open-source".' } },
+    { name: 'email', type: 'email', required: true, validate: limitedEmail },
+    { name: 'campaign', type: 'text', maxLength: MAX_SHORT, admin: { description: 'Campaign key the signup came from, e.g. "un-open-source".' } },
     { name: 'source', type: 'text', maxLength: 200, admin: { description: 'Originating path, e.g. "/unnyc#open-source".' } },
     siteField({ hasMany: false, required: false }),
     // Honeypot — accepted into the payload, validated away in beforeValidate, never stored.

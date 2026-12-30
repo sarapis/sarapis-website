@@ -1,3 +1,4 @@
+import { limitedEmail, MAX_LONG, MAX_SHORT, MAX_URL } from '../fields/submissionLimits'
 import type { CollectionConfig } from 'payload'
 
 import { anyone } from '../access/anyone'
@@ -79,19 +80,19 @@ export const CampaignEndorsements: CollectionConfig = {
         { label: 'Organization', value: 'organization' },
       ],
     },
-    { name: 'name', type: 'text', required: true, access: { read: publicUnlessHidden }, admin: { description: 'Person name, or organization name when kind=organization.' } },
+    { name: 'name', type: 'text', required: true, maxLength: MAX_SHORT, access: { read: publicUnlessHidden }, admin: { description: 'Person name, or organization name when kind=organization.' } },
     /* ⚠ FIELD-LEVEL ACCESS. Introduced here because collection read is now
        public: without it, `GET /api/campaign-endorsements` would hand every
        signer's email address to anyone who asked. Payload omits these fields
        entirely for anonymous requests. The endorser wall renders only kind,
        name, website, title and organization, so none of this is missed.
        Keep this list in step with anything genuinely private. */
-    { name: 'email', type: 'email', required: true, access: { read: authenticatedField } },
-    { name: 'title', type: 'text', access: { read: publicUnlessHidden }, admin: { description: 'Job title (individuals).' } },
-    { name: 'organization', type: 'text', access: { read: publicUnlessHidden }, admin: { description: 'Affiliation (individuals).' } },
-    { name: 'website', type: 'text', access: { read: publicUnlessHidden }, admin: { description: 'Organization website (organizations).' } },
-    { name: 'contactName', type: 'text', access: { read: authenticatedField }, admin: { description: 'Contact person (organizations). PRIVATE — the org name is public, its staff are not.' } },
-    { name: 'campaign', type: 'text' },
+    { name: 'email', type: 'email', required: true, validate: limitedEmail, access: { read: authenticatedField } },
+    { name: 'title', type: 'text', maxLength: MAX_SHORT, access: { read: publicUnlessHidden }, admin: { description: 'Job title (individuals).' } },
+    { name: 'organization', type: 'text', maxLength: MAX_SHORT, access: { read: publicUnlessHidden }, admin: { description: 'Affiliation (individuals).' } },
+    { name: 'website', type: 'text', maxLength: MAX_URL, access: { read: publicUnlessHidden }, admin: { description: 'Organization website (organizations).' } },
+    { name: 'contactName', type: 'text', maxLength: MAX_SHORT, access: { read: authenticatedField }, admin: { description: 'Contact person (organizations). PRIVATE — the org name is public, its staff are not.' } },
+    { name: 'campaign', type: 'text', maxLength: MAX_SHORT },
     /* PUBLIC DISPLAY CONSENT, asked on every new form (ospo.nyc):
        an individual's "show my name publicly", an organization's "you may show
        our name and logo". Only an explicit `false` hides: the identifying
@@ -140,6 +141,7 @@ export const CampaignEndorsements: CollectionConfig = {
     {
       name: 'activity',
       type: 'textarea',
+      maxLength: MAX_LONG,
       access: { read: authenticatedField },
       admin: { description: 'Relevant activity in support of the Principles (organizations). PRIVATE — publish only if activityConsent is set.' },
     },
