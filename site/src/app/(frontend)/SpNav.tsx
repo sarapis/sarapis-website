@@ -1,7 +1,8 @@
 'use client'
 
-import React, { useEffect, useState } from 'react'
+import React, { useState } from 'react'
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import type { NavItem } from './nav'
 
 const HamburgerIcon = () => (
@@ -16,11 +17,9 @@ const CloseIcon = () => (
 )
 
 /**
- * Sticky nav. On the home page (`home`) the links are same-page jumps, the bar
- * starts translucent and turns solid as you scroll (CSS scroll timeline, see
- * redesign.css), and the active link is the last section whose top has scrolled
- * above the viewport's vertical centre. Elsewhere the links go back to the home
- * sections and the bar is solid from the top. Collapses to a hamburger on mobile.
+ * Sticky nav: links to the full pages, with the current one marked. On the home page
+ * (`home`) the bar starts translucent and turns solid as you scroll (CSS scroll timeline,
+ * see redesign.css). Collapses to a hamburger on mobile.
  */
 export function SpNav({
   navItems,
@@ -32,25 +31,10 @@ export function SpNav({
   home?: boolean
 }) {
   const [open, setOpen] = useState(false)
-  const [active, setActive] = useState<string | null>(home ? navItems[0]?.id ?? null : null)
+  const pathname = usePathname()
+  // a project's or a post's own page belongs to its section
+  const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`)
   const close = () => setOpen(false)
-
-  useEffect(() => {
-    if (!home) return
-    const ids = navItems.map((n) => n.id).filter(Boolean) as string[]
-    const spy = () => {
-      const mid = window.innerHeight / 2
-      let cur = ids[0]
-      for (const id of ids) {
-        const el = document.getElementById(id)
-        if (el && el.getBoundingClientRect().top <= mid) cur = id
-      }
-      setActive(cur)
-    }
-    window.addEventListener('scroll', spy, { passive: true })
-    spy()
-    return () => window.removeEventListener('scroll', spy)
-  }, [home, navItems])
 
   return (
     <header className={`sds-spnav rd-nav${home ? ' rd-nav--home' : ''}`}>
@@ -73,14 +57,15 @@ export function SpNav({
         </button>
         <nav className={`sds-spnav__nav${open ? ' is-open' : ''}`}>
           {navItems.map((n) => (
-            <a
+            <Link
               key={n.label}
-              className={`sds-spnav__link${home && active === n.id ? ' is-active' : ''}`}
-              href={home ? n.href.replace(/^\//, '') : n.href}
+              className={`sds-spnav__link${isActive(n.href) ? ' is-active' : ''}`}
+              aria-current={isActive(n.href) ? 'page' : undefined}
+              href={n.href}
               onClick={close}
             >
               {n.label}
-            </a>
+            </Link>
           ))}
           <Link className="sds-button sds-button--primary sds-button--sm" href="/donate" onClick={close}>
             Donate

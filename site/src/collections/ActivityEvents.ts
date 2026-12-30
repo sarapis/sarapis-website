@@ -2,6 +2,10 @@ import type { CollectionConfig } from 'payload'
 
 import { publishedOnly } from '../access/publishedOnly'
 import { authenticated } from '../access/authenticated'
+import { publicRepoOnly } from '../access/publicRepoOnly'
+
+/** What an anonymous read may sort by: fields public on every event, whatever its repo. */
+const PUBLIC_SORTS = new Set(['id', 'createdAt', 'updatedAt', 'occurredAt', 'kind', 'published', 'pinned'])
 
 /**
  * ActivityEvents — GitHub-synced events (Phase 2 upserts by externalId). One of
@@ -13,9 +17,25 @@ export const ActivityEvents: CollectionConfig = {
   labels: { singular: 'Activity Event', plural: 'Activity Events' },
   access: { create: authenticated, delete: authenticated, read: publishedOnly, update: authenticated },
   admin: { useAsTitle: 'title', group: 'Activity', defaultColumns: ['title', 'kind', 'occurredAt', 'published'] },
+  hooks: {
+    // Payload checks field read access for `where` but not for `sort`: sorting by a
+    // withheld title would still reveal roughly what it says.
+    beforeOperation: [
+      ({ args, operation, req }) => {
+        if (operation !== 'read' || req.user || args.overrideAccess) return args
+        const find = args as { sort?: string | string[] }
+        if (find.sort === undefined) return args
+        const keep = (Array.isArray(find.sort) ? find.sort : String(find.sort).split(','))
+          .map((s) => s.trim())
+          .filter((s) => PUBLIC_SORTS.has(s.replace(/^-/, '')))
+        find.sort = keep.length ? keep : undefined
+        return args
+      },
+    ],
+  },
   fields: [
     // ---- GitHub-synced — read-only in the CMS (the sync writes via the API) ----
-    { name: 'title', type: 'text', required: true, admin: { readOnly: true } },
+    { name: 'title', type: 'text', required: true, access: { read: publicRepoOnly }, admin: { readOnly: true } },
     {
       name: 'kind',
       type: 'select',
@@ -29,11 +49,18 @@ export const ActivityEvents: CollectionConfig = {
       ],
     },
     { name: 'repoFullName', type: 'text', label: 'Repo (owner/repo)', admin: { readOnly: true } },
-    { name: 'url', type: 'text', admin: { readOnly: true } },
+    {
+      name: 'repoPublic',
+      type: 'checkbox',
+      defaultValue: false,
+      label: 'Public repo',
+      admin: { position: 'sidebar', readOnly: true, description: 'Set by the sync. Events from private repos show no title or summary on the site or in the API.' },
+    },
+    { name: 'url', type: 'text', access: { read: publicRepoOnly }, admin: { readOnly: true } },
     { name: 'occurredAt', type: 'date', required: true, admin: { readOnly: true } },
     { name: 'additions', type: 'number', admin: { readOnly: true } },
     { name: 'deletions', type: 'number', admin: { readOnly: true } },
-    { name: 'externalId', type: 'text', unique: true, admin: { position: 'sidebar', readOnly: true, description: 'Sync dedupe key.' } },
+    { name: 'externalId', type: 'text', unique: true, access: { read: publicRepoOnly }, admin: { position: 'sidebar', readOnly: true, description: 'Sync dedupe key.' } },
     {
       name: 'actor',
       type: 'text',
@@ -56,6 +83,7 @@ export const ActivityEvents: CollectionConfig = {
     { name: 'project', type: 'relationship', relationTo: 'projects' },
     {
       name: 'summary',
+      access: { read: publicRepoOnly },
       type: 'textarea',
       label: 'Summary (AI-generated)',
       admin: {
@@ -65,6 +93,7 @@ export const ActivityEvents: CollectionConfig = {
     },
     {
       name: 'note',
+      access: { read: publicRepoOnly },
       type: 'textarea',
       label: 'Note (manual)',
       admin: { description: 'Optional manual annotation — shown under the summary in the activity feed.' },

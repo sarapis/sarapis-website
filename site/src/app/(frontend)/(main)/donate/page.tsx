@@ -47,7 +47,7 @@ export default async function DonatePage() {
         ) : (
           <div className="sds-empty">
             Online donations are almost ready — in the meantime, please{' '}
-            <Link href="/#contact">get in touch</Link> and we’ll make it easy.
+            <Link href="/contact">get in touch</Link> and we’ll make it easy.
           </div>
         )}
       </section>

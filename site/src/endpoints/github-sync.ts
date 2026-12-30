@@ -97,6 +97,7 @@ type GhRepo = {
   default_branch: string
   archived: boolean
   fork?: boolean
+  private?: boolean
   owner: { login: string }
 }
 export type GhCommit = {
@@ -518,6 +519,9 @@ export async function syncGithub({
   // Set per repo before its events are recorded: a repo marked `hideActivity`
   // never auto-publishes, whoever authored the work.
   let repoHidden = false
+  // Public on GitHub, per the listing. Anything but an explicit `private: false` counts as
+  // private: its events are recorded, but the site and API show no titles (publicRepoOnly).
+  let repoPublic = false
 
   async function recordEvent(
     source: Record<string, unknown>,
@@ -535,7 +539,7 @@ export async function syncGithub({
   ) {
     const autoPublish = !repoHidden && shouldAutoPublish(logins, internalOnly, publishActors)
     const createOverrides = autoPublish ? { published: true } : {}
-    const res = await upsert('activity-events', 'externalId', source.externalId as string, source, seedIfEmpty, createOverrides)
+    const res = await upsert('activity-events', 'externalId', source.externalId as string, { ...source, repoPublic }, seedIfEmpty, createOverrides)
     if (res === 'created') summary.events.created++
     else summary.events.updated++
     summary.events.byKind[kind] = (summary.events.byKind[kind] || 0) + 1
@@ -554,16 +558,29 @@ export async function syncGithub({
     for (const repo of repos) {
       summary.repos.seen++
       repoHidden = false
+      repoPublic = repo.private === false
       const fullName = repo.full_name
       try {
         const res = await upsert('repos', 'fullName', fullName, {
           fullName,
           description: repo.description || undefined,
           url: repo.html_url,
+          isPublic: repoPublic,
           lastPushedAt: repo.pushed_at || undefined,
         })
         if (res === 'created') summary.repos.created++
         else summary.repos.updated++
+
+        // Older events aren't refetched, so when a repo changes visibility they are corrected here.
+        const corrected = await payload.update({
+          collection: 'activity-events',
+          where: { and: [{ repoFullName: { equals: fullName } }, { repoPublic: { not_equals: repoPublic } }] },
+          data: { repoPublic },
+          depth: 0,
+          overrideAccess: true,
+          context: { disableRevalidate: true },
+        })
+        if (corrected.errors.length) summary.errors.push(`${fullName}: visibility not updated on ${corrected.errors.length} event(s)`)
 
         // Propagate the repo's editorial project onto its events (via seedIfEmpty):
         // sets it on newly-created events and backfills events with no project yet,

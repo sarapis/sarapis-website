@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic'
 export const metadata: Metadata = pageMeta({
   title: 'Posts',
   description:
-    'Everything we publish, in one place — perspectives, project news, artifacts, and releases and new repositories from our open-source work.',
+    'Perspectives, project news, artifacts and software releases from our open-source work.',
   path: '/posts',
   image: ogCard('site', 'posts'),
 })
@@ -29,6 +29,8 @@ const TYPES: { key: string; label: string }[] = [
   { key: 'repo', label: 'New Repository' },
 ]
 const TYPE_LABEL: Record<string, string> = Object.fromEntries(TYPES.map((t) => [t.key, t.label]))
+/** Feed entries that crowd out our own writing: listed only when their type is picked. */
+const ON_REQUEST = new Set(['release', 'repo'])
 const dotClass: Record<string, string> = {
   perspective: 'release', news: 'release', knowledge: 'repo', release: 'release', repo: 'repo',
 }
@@ -77,7 +79,7 @@ export default async function PostsPage({
       payload.find({ collection: 'knowledge-items', where: { published: { equals: true } }, sort: '-date', limit: 300, depth: 0 }),
       payload.find({
         collection: 'activity-events',
-        where: { published: { equals: true }, kind: { in: ['release', 'repo'] } } as Where,
+        where: { published: { equals: true }, kind: { in: ['release', 'repo'] }, repoPublic: { equals: true } } as Where,
         sort: '-occurredAt',
         limit: 500,
         depth: 0,
@@ -166,15 +168,17 @@ export default async function PostsPage({
   const present = new Set(items.map((i) => i.type))
   const availableTypes = TYPES.filter((t) => present.has(t.key))
 
-  // Which project chips to show — only projects with at least one item (counting their subprojects).
+  const ofType = items.filter((i) => (activeType ? i.type === activeType : !ON_REQUEST.has(i.type)))
+
+  // Which project chips to show — only projects with something of the chosen type (counting their subprojects).
   const availableProjects = projects.filter((p) => {
+    if (p.id === activeProject) return true
     const ids = withDescendants(p.id)
-    return items.some((i) => i.projects.some((x) => ids.has(x)))
+    return ofType.some((i) => i.projects.some((x) => ids.has(x)))
   })
   const projectIds = activeProject != null ? withDescendants(activeProject) : null
 
-  const filtered = items
-    .filter((i) => (activeType ? i.type === activeType : true))
+  const filtered = ofType
     .filter((i) => (projectIds ? i.projects.some((x) => projectIds.has(x)) : true))
     .filter((i) => (activeTag ? i.tags?.includes(activeTag) : true))
     .sort((a, b) => (b.date ? Date.parse(b.date) : 0) - (a.date ? Date.parse(a.date) : 0))
@@ -213,8 +217,8 @@ export default async function PostsPage({
           <h1 className="sds-projhead__title">Posts</h1>
         </div>
         <p className="sds-projhead__sum" style={{ maxWidth: '52rem' }}>
-          Everything we publish, in one place — perspectives and project news, artifacts, and the
-          releases and new repositories from our open-source work.
+          Perspectives, project news and artifacts from our work. Pick a type to see software
+          releases too.
         </p>
       </section>
 
@@ -224,7 +228,7 @@ export default async function PostsPage({
           <div style={{ display: 'flex', gap: 'var(--sds-space-2)', alignItems: 'center', flexWrap: 'wrap' }}>
             <span className="sds-seclead__meta">Type</span>
             <Link className={`sds-chip${!activeType ? ' sds-chip--active' : ''}`} href={chipHref(null)} scroll={false}>
-              All
+              All posts
             </Link>
             {availableTypes.map((t) => (
               <Link key={t.key} className={`sds-chip${activeType === t.key ? ' sds-chip--active' : ''}`} href={chipHref(t.key)} scroll={false}>
