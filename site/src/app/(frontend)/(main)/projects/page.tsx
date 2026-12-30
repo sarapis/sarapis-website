@@ -15,6 +15,13 @@ export const metadata: Metadata = pageMeta({
   image: ogCard('site', 'projects'),
 })
 
+const PAST_WORK = [
+  { title: 'Open Government', href: '/open-government' },
+  { title: 'Emergency Management', href: '/emergency-management' },
+  { title: 'Collaborative Economy', href: '/collaborative-economy' },
+  { title: 'Human Services', href: '/human-services' },
+]
+
 export default async function AllProjectsPage({
   searchParams,
 }: {
@@ -47,6 +54,26 @@ export default async function AllProjectsPage({
         region={region}
         heading="Projects"
       />
+
+      <section id="past-work" className="sds-container rd-sec">
+        <div className="rd-head">
+          <h2 className="rd-h2">Past Work</h2>
+        </div>
+        <p className="rd-topic__body">
+          In the past we’ve focused our efforts in four areas that we believe can create the most social benefit by
+          adopting open solutions.
+        </p>
+        <ul className="rd-arealinks">
+          {PAST_WORK.map((a) => (
+            <li key={a.href}>
+              <Link className="rd-glass rd-lift rd-arealink" href={a.href}>
+                {a.title}
+                <span aria-hidden="true">→</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
     </div>
   )
 }
