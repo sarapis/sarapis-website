@@ -29,8 +29,10 @@ const SECTIONS: { id: string; title: string; body: React.ReactNode }[] = [
     body: (
       <>
         <p>
-          You can read this site without telling us who you are. Most pages set no cookies and load nothing from other
-          companies. The donate page is the exception, described below.
+          You can read this site without telling us who you are.{' '}
+          {ANALYTICS_ON
+            ? 'The only cookies come from Google Analytics and, on the donate page, Stripe. Both are described below.'
+            : 'Most pages set no cookies and load nothing from other companies. The donate page is the exception, described below.'}
         </p>
         <p>
           Our server keeps a log of requests: IP address, time, page, the page that linked to it, and browser type. We

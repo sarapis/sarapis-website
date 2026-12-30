@@ -7,6 +7,10 @@ import Script from 'next/script'
  * public, so a build arg, like NEXT_PUBLIC_SERVER_URL). Visitors who send Global Privacy
  * Control or Do Not Track are never counted, and Google signals / ad personalization are
  * off, so GA collects no cross-site advertising data for us.
+ * Advertising consent is refused too: without that, GA also reports to doubleclick.net.
+ *
+ * ⚠ GA reports the full page address. /donate/thanks?session_id=… shows the donor's email
+ * to whoever opens it, so the id is taken out of the address before GA loads.
  */
 const GA_ID = process.env.NEXT_PUBLIC_GA_ID || ''
 
@@ -20,9 +24,11 @@ export function Analytics() {
       {`(function () {
   var n = navigator, w = window;
   if (n.globalPrivacyControl || n.doNotTrack === '1' || w.doNotTrack === '1') return;
+  if (/[?&]session_id=/.test(location.search)) history.replaceState(history.state, '', location.pathname);
   w.dataLayer = w.dataLayer || [];
   function gtag() { w.dataLayer.push(arguments); }
   w.gtag = gtag;
+  gtag('consent', 'default', { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
   gtag('js', new Date());
   gtag('config', '${GA_ID}', { allow_google_signals: false, allow_ad_personalization_signals: false });
   var s = document.createElement('script');
