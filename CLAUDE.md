@@ -175,6 +175,9 @@ The old site's main-menu pages have their own layouts, picked by slug in `(main)
 emergency-management, collaborative-economy; projects come from each project's `focusArea`) and `ContactPage.tsx`. Their words stay in the CMS page:
 `utilities/pageSections.ts` reads the blocks into a lead, introduction and sections, and passes on anything it doesn't recognise (`tests/int/page-sections.int.spec.ts`).
 
+⚠ **`/privacy` (`(main)/privacy/page.tsx`) states what the code and services really do.** Update it, and its date, in the same PR as any new form
+field, outside script, cookie, mailing list, or service that receives people's details. Its analytics wording follows `NEXT_PUBLIC_GA_ID`.
+
 ⚠ **`payload migrate:create` is unsafe here until the snapshot is refreshed.** `src/migrations/*.json` (the schema snapshot it diffs
 against) predates the hand-applied `deploy/migration-round*.sql` changes, so a generated migration would try to re-add columns the box
 already has (`projects.region`, `homepage_board`, …) and fail. Hand-write new migrations (see the `20261021_*` ones: they check

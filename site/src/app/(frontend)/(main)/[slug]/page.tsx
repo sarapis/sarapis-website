@@ -36,7 +36,7 @@ export async function generateStaticParams() {
 
   // Slugs that have their own explicit route must not be pre-generated here, or
   // the prerendered [slug] output shadows the explicit route (e.g. /services).
-  const RESERVED = new Set(['home', 'services', 'about', 'donate'])
+  const RESERVED = new Set(['home', 'services', 'about', 'donate', 'privacy'])
   const params = pages.docs
     ?.filter((doc) => doc.slug && !RESERVED.has(doc.slug))
     .map(({ slug }) => {

@@ -17,6 +17,7 @@ const SKIP_PAGES = new Set([
   'about',
   'services',
   'donate',
+  'privacy',
   'blog', // redirects to /posts
   'stripe-checkout-result',
   'subscription-confirmation',
@@ -77,7 +78,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const entries = await cachedQuery('sitemap', load, 3600)
   const top: MetadataRoute.Sitemap = [
     { url: absoluteUrl('/'), changeFrequency: 'weekly', priority: 1 },
-    ...['/projects', '/posts', '/about', '/services', '/donate'].map((p) => ({
+    ...['/projects', '/posts', '/about', '/services', '/donate', '/privacy'].map((p) => ({
       url: absoluteUrl(p),
       changeFrequency: 'weekly' as const,
       priority: 0.8,
