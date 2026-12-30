@@ -3,6 +3,8 @@ name: CI
 # Runs on every PR (including from forks) and on pushes to main. Uses the
 # `pull_request` event, never `pull_request_target`: fork PRs get a read-only
 # token and no secrets, and none are needed.
+# A push to main (a merge) that passes is then deployed. The deploy key belongs to the
+# "production" environment, which only main can use, so no PR can reach it.
 on:
   pull_request:
   push:
@@ -13,7 +15,8 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Never cut off a deploy; a newer merge waits for it.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   site:
@@ -49,3 +52,39 @@ jobs:
       - name: Backup script tests
         working-directory: .
         run: python3 -m unittest discover -s site/deploy/backup
+
+  deploy:
+    needs: site
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'sarapis/sarapis-website'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build the image (no site data, no secrets)
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+          GA_ID: ${{ vars.GA_ID }}
+        run: |
+          [ -n "$SITE_URL" ] || { echo "The SITE_URL variable is not set"; exit 1; }
+          docker buildx build --platform linux/amd64 --provenance=false --sbom=false --load \
+            --build-arg NEXT_PUBLIC_SERVER_URL="$SITE_URL" --build-arg NEXT_PUBLIC_GA_ID="$GA_ID" \
+            --label org.opencontainers.image.revision="$GITHUB_SHA" \
+            -t sarapis-site:incoming site
+          docker save sarapis-site:incoming | gzip > "$RUNNER_TEMP/image.tar.gz"
+          ls -lh "$RUNNER_TEMP/image.tar.gz"
+      - name: Send it to the server and deploy
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          umask 077
+          mkdir -p "$RUNNER_TEMP/ssh"
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$RUNNER_TEMP/ssh/key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$RUNNER_TEMP/ssh/known_hosts"
+          ssh -T -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ServerAliveInterval=15 \
+            -o UserKnownHostsFile="$RUNNER_TEMP/ssh/known_hosts" -i "$RUNNER_TEMP/ssh/key" \
+            "$DEPLOY_HOST" release < "$RUNNER_TEMP/image.tar.gz"

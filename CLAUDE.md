@@ -133,9 +133,10 @@ test steps are in `site/DEPLOY.md`. Tests: `python3 -m unittest discover -s site
 ## Gotchas (all have bitten this project)
 
 - **Schema `push` is off in production** (`NODE_ENV=production`, and the standalone bundle has no
-  drizzle-kit). New collections/columns ship as **hand-written Payload migrations in
-  `site/src/migrations/`** (the way since 2026-10-21; see "Design system" below for how to write
-  one), applied to the production DB out of band before the deploy. `site/deploy/migration-round*.sql`
+  drizzle-kit). New collections/columns, and content edits made in code, ship as **hand-written Payload migrations in
+  `site/src/migrations/`** (see "Design system" below for how to write one). The server applies them when it starts;
+  `deploy/deploy-site` rehearses each release on a copy of the DB first. ⚠ **Merging to `main` deploys** (DEPLOY.md,
+  "Automatic deploys"). `site/deploy/migration-round*.sql`
   is the older record: don't add new rounds; round 46 stays as the place a maintainer's
   `collabPass` grant is written down. Locally, push sometimes skips an additive column →
   500 `no such column`; add it with `ALTER TABLE … ADD COLUMN`. A benign "index already exists"
@@ -147,8 +148,8 @@ test steps are in `site/DEPLOY.md`. Tests: `python3 -m unittest discover -s site
 - Reserve slugs matching real routes (`home`, `services`, `about`, `donate`) in `[slug]/page.tsx`.
 - CSS math needs spaces: `clamp(a, b+c, d)` is silently dropped.
 - Seed through REST, not `payload run`, while the dev server is up (push race).
-- `[slug]` and list pages are SSG'd, so out-of-band DB edits need a rebuild; `/admin` edits
-  revalidate via hooks. Home and the inner `sds` pages are `force-dynamic`.
+- `[slug]` and post pages are cached after their first visit (never pre-rendered: images hold no data), so
+  out-of-band DB edits show late; `/admin` edits revalidate via hooks. Home and the inner `sds` pages are `force-dynamic`.
 - Payload draft edits live in autosave *versions*: read the latest with `?draft=true`.
 
 ## Editorial integrity

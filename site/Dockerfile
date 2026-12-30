@@ -18,8 +18,8 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
-# next build runs generateStaticParams, which boots Payload and reads the
-# bundled sarapis.db. A placeholder secret is fine — the real one is injected at runtime.
+# The build reads no database (see .dockerignore). A placeholder secret is fine — the real
+# one is injected at runtime.
 ARG NEXT_PUBLIC_SERVER_URL=https://sarapis.org
 ENV NEXT_PUBLIC_SERVER_URL=$NEXT_PUBLIC_SERVER_URL
 # Google Analytics 4 measurement ID (public). Empty = no analytics.
