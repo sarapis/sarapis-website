@@ -10,7 +10,7 @@ import { SITE_DESCRIPTION } from '@/utilities/pageMeta'
 
 /**
  * Share cards (Open Graph / Twitter images), 1200×630 PNG:
- *   /next/og/site/<home|projects|posts|about|services|donate>
+ *   /next/og/site/<home|projects|posts|about|services|donate|privacy>
  *   /next/og/project/<id>   /next/og/post/<slug>   /next/og/knowledge/<id>   /next/og/page/<slug>
  *
  * The text comes only from PUBLISHED records (or the fixed list below), never
@@ -45,6 +45,11 @@ const SITE_CARDS: Record<string, Card> = {
     eyebrow: 'Services',
     title: 'How we work',
     text: 'Solution delivery, project facilitation and open-source software development for nonprofits and the public sector.',
+  },
+  privacy: {
+    eyebrow: 'Privacy',
+    title: 'Your information',
+    text: 'What this site collects, why, and how to have it corrected or deleted.',
   },
   donate: {
     eyebrow: 'Donate',

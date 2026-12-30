@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState } from 'react'
+import Link from 'next/link'
 
 /**
  * The contact form: in the floating "Let's talk" panel on every page, and on /contact itself.
@@ -86,6 +87,9 @@ export function ContactForm() {
         >
           {state === 'sending' ? 'Sending…' : 'Send'}
         </button>
+        <p className="rd-formnote">
+          <Link href="/privacy">How we handle your information</Link>
+        </p>
         {state === 'error' && (
           <span className="sds-form__err rd-talk__err" role="alert">
             Something went wrong — please try again.

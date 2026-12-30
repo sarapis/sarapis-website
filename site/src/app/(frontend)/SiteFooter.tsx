@@ -27,6 +27,7 @@ export function SiteFooter({ explore }: { explore: { label: string; href: string
               <a key={n.label} className="sds-footer__link" href={n.href}>{n.label}</a>
             ))}
             <Link className="sds-footer__link" href="/donate">Donate</Link>
+            <Link className="sds-footer__link" href="/privacy">Privacy</Link>
           </nav>
         </div>
         <div className="sds-footer__note sds-footer__note--divider" style={{ paddingBlock: 'var(--sds-space-3)' }}>

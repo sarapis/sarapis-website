@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState } from 'react'
+import Link from 'next/link'
 
 /**
  * "Support Us" email signup on the /about page. POSTs to the Payload REST
@@ -77,6 +78,9 @@ export function SupportSignup() {
           </span>
         )}
       </div>
+      <p className="rd-formnote">
+        <Link href="/privacy">How we handle your information</Link>
+      </p>
     </form>
   )
 }

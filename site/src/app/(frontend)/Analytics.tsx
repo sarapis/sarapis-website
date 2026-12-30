@@ -10,8 +10,11 @@ import Script from 'next/script'
  */
 const GA_ID = process.env.NEXT_PUBLIC_GA_ID || ''
 
+/** Also decides what /privacy says about analytics, so the page is true either way. */
+export const ANALYTICS_ON = /^G-[A-Z0-9]{4,}$/.test(GA_ID)
+
 export function Analytics() {
-  if (!/^G-[A-Z0-9]{4,}$/.test(GA_ID)) return null
+  if (!ANALYTICS_ON) return null
   return (
     <Script id="ga4" strategy="afterInteractive">
       {`(function () {
