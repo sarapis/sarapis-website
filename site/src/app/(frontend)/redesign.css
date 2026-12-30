@@ -673,3 +673,11 @@ a.rd-meta--link, .rd-meta--link { color: var(--sds-primary); }
 .rd-policy__body a, .rd-formnote a { color: var(--sds-primary); text-decoration: underline; text-underline-offset: 3px; }
 .rd-formnote { grid-column: 1 / -1; margin: 2px 0 0; font-size: .8rem; line-height: 1.4; }
 @media (max-width: 800px) { .rd-policy { grid-template-columns: minmax(0, 1fr); padding: 24px 0; } }
+
+/* ── /projects: Past Work ───────────────────────────────────────────────────── */
+.rd-arealinks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; margin: 28px 0 0; padding: 0; list-style: none; }
+.rd-arealink { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; height: 100%; min-height: 112px; padding: 20px; font-family: var(--sds-font-serif); font-weight: 500; font-size: 1.2rem; line-height: 1.25; color: var(--sds-foreground); text-decoration: none; }
+.rd-arealink span { color: var(--sds-primary); }
+.rd-arealink:focus-visible { outline: 2px solid var(--sds-primary); outline-offset: 3px; }
+@media (max-width: 1000px) { .rd-arealinks { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .rd-arealinks { grid-template-columns: minmax(0, 1fr); gap: 12px; } .rd-arealink { min-height: 0; align-items: center; } }
