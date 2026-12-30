@@ -8,6 +8,7 @@ import * as migration_20261202_120000_homepage_active_projects_relationship from
 import * as migration_20261203_120000_repos_hide_activity from './20261203_120000_repos_hide_activity';
 import * as migration_20261205_120000_posts_projects from './20261205_120000_posts_projects';
 import * as migration_20261230_210000_area_page_wording from './20261230_210000_area_page_wording';
+import * as migration_20261230_230000_private_repos_and_wording from './20261230_230000_private_repos_and_wording';
 
 export const migrations = [
   {
@@ -59,5 +60,10 @@ export const migrations = [
     up: migration_20261230_210000_area_page_wording.up,
     down: migration_20261230_210000_area_page_wording.down,
     name: '20261230_210000_area_page_wording',
+  },
+  {
+    up: migration_20261230_230000_private_repos_and_wording.up,
+    down: migration_20261230_230000_private_repos_and_wording.down,
+    name: '20261230_230000_private_repos_and_wording',
   },
 ];

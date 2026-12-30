@@ -10,12 +10,12 @@ export const dynamic = 'force-dynamic'
 export const metadata: Metadata = pageMeta({
   title: 'All Projects',
   description:
-    'Every Sarapis project — flagships, the projects inside them, and standalone tools — across New York City and the wider open-source commons, at every stage.',
+    'The tools, standards and campaigns Sarapis builds and supports, in New York City and beyond.',
   path: '/projects',
   image: ogCard('site', 'projects'),
 })
 
-const PAST_WORK = [
+const FOCUS_AREAS = [
   { title: 'Open Government', href: '/open-government' },
   { title: 'Emergency Management', href: '/emergency-management' },
   { title: 'Collaborative Economy', href: '/collaborative-economy' },
@@ -43,9 +43,7 @@ export default async function AllProjectsPage({
           <h1 className="sds-projhead__title">All Projects</h1>
         </div>
         <p className="sds-projhead__sum" style={{ maxWidth: '52rem' }}>
-          Everything we build and steward — flagship platforms, the subprojects, features and integrations that grew out of
-          them, and standalone tools — at every stage, from declared to active to goal-reached.
-          Hierarchy shows project lineage.
+          The tools, standards and campaigns we build and support, in New York City and beyond.
         </p>
       </section>
 
@@ -55,16 +53,16 @@ export default async function AllProjectsPage({
         heading="Projects"
       />
 
-      <section id="past-work" className="sds-container rd-sec">
+      <section id="focus-areas" className="sds-container rd-sec">
         <div className="rd-head">
-          <h2 className="rd-h2">Past Work</h2>
+          <h2 className="rd-h2">Focus Areas</h2>
         </div>
         <p className="rd-topic__body">
-          In the past we’ve focused our efforts in four areas that we believe can create the most social benefit by
-          adopting open solutions.
+          We focus on four areas where we believe adopting open solutions can create the most social
+          benefit.
         </p>
         <ul className="rd-arealinks">
-          {PAST_WORK.map((a) => (
+          {FOCUS_AREAS.map((a) => (
             <li key={a.href}>
               <Link className="rd-glass rd-lift rd-arealink" href={a.href}>
                 {a.title}

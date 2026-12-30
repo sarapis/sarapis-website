@@ -102,7 +102,12 @@ export function cardFor(p: any, kids: any[], meta: ProjectMeta, opts: { variant?
     logo: mediaUrl(p.logo),
     stats,
     apps: kids.map((k) => ({ id: k.id, name: k.name, site: k.site, logo: mediaUrl(k.logo) })),
-    activity: ev ? [repoShort(ev.repoFullName), ev.title, ago(ev.occurredAt)].filter(Boolean).join(' · ') : null,
+    // a private repo's titles stay off the site: only that something happened, and when
+    activity: !ev
+      ? null
+      : ev.repoPublic === true
+        ? [repoShort(ev.repoFullName), ev.title, ago(ev.occurredAt)].filter(Boolean).join(' · ')
+        : `Updated ${ago(ev.occurredAt)}`,
     gh: org ? `https://github.com/${org}` : null,
     variant: opts.variant,
   }

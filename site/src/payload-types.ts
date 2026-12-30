@@ -615,6 +615,10 @@ export interface Repo {
   fullName: string;
   description?: string | null;
   url?: string | null;
+  /**
+   * Set by the sync.
+   */
+  isPublic?: boolean | null;
   lastPushedAt?: string | null;
   project?: (number | null) | Project;
   focusArea?: ('open-government' | 'human-services' | 'emergency-management' | 'collaborative-economy') | null;
@@ -1074,6 +1078,10 @@ export interface ActivityEvent {
   title: string;
   kind?: ('commit' | 'release' | 'repo' | 'pr') | null;
   repoFullName?: string | null;
+  /**
+   * Set by the sync. Events from private repos show no title or summary on the site or in the API.
+   */
+  repoPublic?: boolean | null;
   url?: string | null;
   occurredAt: string;
   additions?: number | null;
@@ -2031,6 +2039,7 @@ export interface ReposSelect<T extends boolean = true> {
   fullName?: T;
   description?: T;
   url?: T;
+  isPublic?: T;
   lastPushedAt?: T;
   project?: T;
   focusArea?: T;
@@ -2048,6 +2057,7 @@ export interface ActivityEventsSelect<T extends boolean = true> {
   title?: T;
   kind?: T;
   repoFullName?: T;
+  repoPublic?: T;
   url?: T;
   occurredAt?: T;
   additions?: T;

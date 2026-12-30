@@ -84,7 +84,7 @@ export default async function ServicesPage() {
                     <span className="rd-wiki__num">{s.number || String(i + 1).padStart(2, '0')}</span>
                     {s.title}
                   </h2>
-                  <Link className="rd-meta rd-meta--link" href="/#contact">
+                  <Link className="rd-meta rd-meta--link" href="/contact">
                     Start a project →
                   </Link>
                 </div>

@@ -57,7 +57,7 @@ export default async function AboutPage() {
             ))}
           </div>
           <aside className="sds-support">
-            <h3 className="sds-support__title">Support us</h3>
+            <h3 className="sds-support__title">Stay in touch</h3>
             <p className="sds-support__text">
               Get occasional updates on our work — new projects, tools, and open-source releases.
             </p>

@@ -31,6 +31,13 @@ export const Repos: CollectionConfig = {
     },
     { name: 'description', type: 'textarea', admin: { readOnly: true } },
     { name: 'url', type: 'text', admin: { readOnly: true } },
+    {
+      name: 'isPublic',
+      type: 'checkbox',
+      defaultValue: false,
+      label: 'Public on GitHub',
+      admin: { readOnly: true, description: 'Set by the sync.' },
+    },
     { name: 'lastPushedAt', type: 'date', admin: { readOnly: true } },
     // ---- Editable in the CMS ----
     { name: 'project', type: 'relationship', relationTo: 'projects' },

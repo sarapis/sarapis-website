@@ -98,10 +98,16 @@ export default async function ProjectPage({
       depth: 0,
       pagination: false,
     })
-    const eventsWhere = projectEventsWhere(
-      pid,
-      (ownRepos.docs as any[]).map((r) => r.fullName),
-    )
+    // Listed events come from public repos only; private ones still count towards "Last activity".
+    const eventsWhere: Where = {
+      and: [
+        projectEventsWhere(
+          pid,
+          (ownRepos.docs as any[]).map((r) => r.fullName),
+        ),
+        { repoPublic: { equals: true } },
+      ],
+    }
     const [children, pinKnow, pinEvents, pinTasks, actRes, knowRes, repoRes] = await Promise.all([
       payload.find({
         collection: 'projects',
@@ -297,7 +303,7 @@ export default async function ProjectPage({
       {/* Identity */}
       <section className="sds-container rd-phead">
         <nav className="rd-crumb" aria-label="Breadcrumb">
-          <Link href="/#projects">← Projects</Link>
+          <Link href="/projects">← Projects</Link>
           <span className="rd-crumb__sep">/</span>
           <Link href={`/?region=${region}#projects`}>{REGION_NAME[region]}</Link>
           {parent && (
@@ -508,7 +514,9 @@ export default async function ProjectPage({
                 </a>
               ))
             ) : (
-              <div className="rd-act__empty">No activity synced for this project yet.</div>
+              <div className="rd-act__empty">
+                {lastEvent ? 'Recent work on this project is in private repositories.' : 'No activity synced for this project yet.'}
+              </div>
             )}
             {pager({
               label: 'events',

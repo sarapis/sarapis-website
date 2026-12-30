@@ -96,6 +96,9 @@ on update; editorial fields (`published`, `pinned`, `project`, `summary`, …) a
 - **Internal engineering process is kept off the public feed** at the commit-*message* level
   (`isInternalLine`), not the event level, because one day mixes real work with deploy churn.
   An event with nothing public is created *unpublished*, never dropped.
+- **Activity details follow the repo's visibility.** Each run writes `repos.isPublic` and `activity-events.repoPublic`; only an explicit
+  `private: false` from GitHub counts as public. Other events show just "Updated … ago" on cards, are left out of lists, and lose their title,
+  summary, note and links in anonymous API reads (`src/access/publicRepoOnly.ts`, pinned by `tests/int/activity-private-repos.int.spec.ts`).
 - AI summaries come from Gemini. The 2.5/3.x "flash" models are *thinking* models: keep
   `thinkingConfig.thinkingBudget: 0` or they spend the output budget reasoning and return a fragment.
 - **Failures are reported, never swallowed.** `summary.errors` means data didn't sync, and fails the run with a
